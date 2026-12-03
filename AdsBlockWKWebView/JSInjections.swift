@@ -161,6 +161,8 @@ enum JSInjections {
         };
         let player = document.getElementById("movie_player");
         if (!player) throw Error("YouTube player not found");
+        let wasMuted = player.isMuted();
+        player.mute();
         player.seekTo(0, true);
         player.playVideo();
         let fresh;
@@ -173,6 +175,9 @@ enum JSInjections {
           window.fetch = originalFetch;
           X.open = originalOpen;
           X.send = originalSend;
+          player.pauseVideo();
+          if (wasMuted) player.mute();
+          else player.unMute();
         }
         let top = P(U(fresh.body)),
           ids = top.filter(x => x.f === 2).map(x => x.b),
@@ -340,7 +345,7 @@ enum JSInjections {
       document.getElementById("__umpAudioTest")?.remove();
       let box = document.createElement("div");
       box.id = "__umpAudioTest";
-      box.style = "position:fixed;z-index:2147483647;left:3%;right:3%;bottom:max(env(safe-area-inset-bottom, 0px), 15px);background:#171717;color:white;padding:12px;border-radius:12px;font:14px sans-serif;box-shadow:0 2px 15px #000";
+      box.style = "position:fixed;z-index:2147483647;left:3%;right:3%;bottom:25px;background:#171717;color:white;padding:12px;border-radius:12px;font:14px sans-serif;box-shadow:0 2px 15px #000";
       let audio = document.createElement("audio");
       audio.controls = true;
       audio.loop = true;
