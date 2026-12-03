@@ -325,6 +325,43 @@ enum JSInjections {
         throw e;
       }
     """
+    static let youtubePlayAudio = """
+      let s = window.__sabrStreams?.find(x => x.type === "audio");
+      if (!s?.init?.length || !s.media?.length) {
+        throw Error("No audio data found in __sabrStreams");
+      }
+      let chunks = [s.init, s.media];
+      if (!chunks.length) {
+        throw Error("No audio data available");
+      }
+      let blob = new Blob(chunks, { type: s.mimeType }), url = URL.createObjectURL(blob);
+      window.__umpAudioBlob = blob;
+      window.__umpAudioUrl = url;
+      document.getElementById("__umpAudioTest")?.remove();
+      let box = document.createElement("div");
+      box.id = "__umpAudioTest";
+      box.style = "position:fixed;z-index:2147483647;left:3%;right:3%;bottom:max(env(safe-area-inset-bottom, 0px), 15px);background:#171717;color:white;padding:12px;border-radius:12px;font:14px sans-serif;box-shadow:0 2px 15px #000";
+      let audio = document.createElement("audio");
+      audio.controls = true;
+      audio.loop = true;
+      audio.src = url;
+      audio.style = "width:100%";
+      let info = document.createElement("div");
+      info.textContent = "Audio WebM · Itag " + s.itag + " · " + blob.size.toLocaleString() + " Bytes";
+      info.style = "margin:8px 0";
+      let close = document.createElement("button");
+      close.textContent = "Close";
+      close.style = "float:right";
+      close.onclick = () => box.remove();
+      box.append(audio, info, close);
+      document.body.append(box);
+      audio.play().catch(() => {});
+    """
+    static let youtubeDiscardCapture = """
+      delete window.__sabrStreams;
+      delete window.__sabrRound;
+      delete window.__sabrNextRawResponse;
+    """
   }
   
 }
