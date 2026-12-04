@@ -57,6 +57,7 @@ enum JSInjections {
     """
     static let youtubeCaptureStream = """
       let originalFetch = window.fetch, X = XMLHttpRequest.prototype, originalOpen = X.open, originalSend = X.send;
+      let player, wasMuted;
       try {
         let U = x => x instanceof Uint8Array ? x : new Uint8Array(x),
           V = (a, p) => {
@@ -159,9 +160,9 @@ enum JSInjections {
           } catch (e) {}
           return originalSend.apply(this, arguments);
         };
-        let player = document.getElementById("movie_player");
+        player = document.getElementById("movie_player");
         if (!player) throw Error("YouTube player not found");
-        let wasMuted = player.isMuted();
+        wasMuted = player.isMuted();
         player.mute();
         player.seekTo(0, true);
         player.playVideo();
@@ -175,9 +176,6 @@ enum JSInjections {
           window.fetch = originalFetch;
           X.open = originalOpen;
           X.send = originalSend;
-          player.pauseVideo();
-          if (wasMuted) player.mute();
-          else player.unMute();
         }
         let top = P(U(fresh.body)),
           ids = top.filter(x => x.f === 2).map(x => x.b),
@@ -328,9 +326,15 @@ enum JSInjections {
         X.open = originalOpen;
         X.send = originalSend;
         throw e;
+      } finally {
+        if (player && typeof wasMuted === "boolean") {
+          player.pauseVideo();
+          if (wasMuted) player.mute();
+          else player.unMute();
+        }
       }
     """
-    static let youtubePlayAudio = """
+    /*static let youtubePlayAudio = """
       let s = window.__sabrStreams?.find(x => x.type === "audio");
       if (!s?.init?.length || !s.media?.length) {
         throw Error("No audio data found in __sabrStreams");
@@ -359,7 +363,62 @@ enum JSInjections {
       close.style = "float:right";
       close.onclick = () => box.remove();
       box.append(audio, info, close);
-      document.body.append(box);
+      //document.body.append(box);
+      document.documentElement.append(box);
+      audio.play().catch(() => {});
+    """*/
+    static let youtubePlayAudio = """
+      let s = window.__sabrStreams?.find(x => x.type === "audio");
+      if (!s?.init?.length || !s.media?.length) {
+        throw Error("No audio data found in __sabrStreams");
+      }
+      let M = window.ManagedMediaSource;
+      if (!M) throw Error("ManagedMediaSource not available");
+      document.getElementById("__umpAudioTest")?.remove();
+      let box = document.createElement("div");
+      box.id = "__umpAudioTest";
+      box.style = "position:fixed;z-index:2147483647;left:3%;right:3%;bottom:25px;background:#171717;color:white;padding:12px;border-radius:12px;font:14px sans-serif;box-shadow:0 2px 15px #000";
+      let audio = document.createElement("audio");
+      audio.controls = true;
+      audio.loop = true;
+      audio.style = "width:100%";
+      let info = document.createElement("div");
+      info.textContent = "Audio WebM · Itag " + s.itag + " · " + (s.init.length + s.media.length).toLocaleString() + " Bytes";
+      info.style = "margin:8px 0";
+      let close = document.createElement("button");
+      close.textContent = "Close";
+      close.style = "float:right";
+      close.onclick = () => {
+        audio.pause();
+        audio.removeAttribute("src");
+        audio.load();
+        box.remove();
+      };
+      box.append(audio, info, close);
+      document.documentElement.append(box);
+      let ms = new M(), url = URL.createObjectURL(ms);
+      window.__umpAudioMediaSource = ms;
+      window.__umpAudioUrl = url;
+      audio.src = url;
+      ms.addEventListener("sourceopen", () => {
+        try {
+          let sb = ms.addSourceBuffer(s.mimeType), parts = [s.init, s.media], i = 0,
+            next = () => {
+              if (i < parts.length) {
+                sb.appendBuffer(parts[i++]);
+                return;
+              }
+              if (ms.readyState === "open") ms.endOfStream();
+            };
+          sb.addEventListener("updateend", next);
+          sb.addEventListener("error", () => {
+            info.textContent = "Audio playback error";
+          });
+          next();
+        } catch (e) {
+          info.textContent = "Player error: " + e.message;
+        }
+      }, { once: true });
       audio.play().catch(() => {});
     """
     static let youtubeDiscardCapture = """
