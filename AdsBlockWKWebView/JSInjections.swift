@@ -22,10 +22,12 @@ enum JSInjections {
   }
   
   enum UserActions {
-    static let youtubeClearBuffer = """
+    /*static let youtubeClearBuffer = """
       let p = document.getElementById("movie_player"), v = p?.querySelector("video");
       if (!p || !v) throw Error("YouTube player not found");
       if (!Number.isFinite(v.currentTime)) throw Error("Invalid playback position");
+      window.__sabrWasMuted = p.isMuted();
+      p.mute();
       if (v.currentTime <= 2) {
         if (v.paused) p.playVideo();
         let start = Date.now();
@@ -53,6 +55,48 @@ enum JSInjections {
           s.remove(start, removeEnd);
           await done;
         }
+      }
+    """*/
+    static let youtubeClearBuffer = """
+      let p = document.getElementById("movie_player"), v = p?.querySelector("video");
+      if (!p || !v) throw Error("YouTube player not found");
+      if (!Number.isFinite(v.currentTime)) throw Error("Invalid playback position");
+      window.__sabrWasMuted = p.isMuted();
+      p.mute();
+      try {
+        if (v.currentTime <= 2) {
+          if (v.paused) p.playVideo();
+          let start = Date.now();
+          while (v.currentTime <= 2) {
+            if (Date.now() - start >= 15000) throw Error("Playback did not reach 2 seconds within 15 seconds");
+            await new Promise(r => setTimeout(r, 100));
+          }
+        }
+        let cutoff = v.currentTime - 2;
+        let tracks = [...(v.audioTracks || []), ...(v.videoTracks || [])], buffers = [...new Set(tracks.map(q => q.sourceBuffer).filter(Boolean))];
+        if (!buffers.length) throw Error("No ManagedSourceBuffer found");
+        for (let s of buffers) {
+          if (s.updating) await new Promise((r, j) => {
+            s.addEventListener("updateend", r, { once: true });
+            s.addEventListener("error", () => j(Error("updateend error")), { once: true });
+          });
+          let ranges = Array.from({ length: s.buffered.length }, (_, n) => [s.buffered.start(n), s.buffered.end(n)]);
+          for (let n = ranges.length - 1; n >= 0; n--) {
+            let [start, end] = ranges[n], removeEnd = Math.min(end, cutoff);
+            if (start >= removeEnd) continue;
+            let done = new Promise((r, j) => {
+              s.addEventListener("updateend", r, { once: true });
+              s.addEventListener("error", () => j(Error("remove error")), { once: true });
+            });
+            s.remove(start, removeEnd);
+            await done;
+          }
+        }
+      } catch (e) {
+        if (window.__sabrWasMuted) p.mute();
+        else p.unMute();
+        delete window.__sabrWasMuted;
+        throw e;
       }
     """
     static let youtubeCaptureStream = """
@@ -162,7 +206,8 @@ enum JSInjections {
         };
         player = document.getElementById("movie_player");
         if (!player) throw Error("YouTube player not found");
-        wasMuted = player.isMuted();
+        //wasMuted = player.isMuted();
+        wasMuted = typeof window.__sabrWasMuted === "boolean" ? window.__sabrWasMuted : player.isMuted();
         player.mute();
         player.seekTo(0, true);
         player.playVideo();
@@ -331,6 +376,7 @@ enum JSInjections {
           player.pauseVideo();
           if (wasMuted) player.mute();
           else player.unMute();
+          delete window.__sabrWasMuted;
         }
       }
     """
@@ -380,6 +426,7 @@ enum JSInjections {
       box.style = "position:fixed;z-index:2147483647;left:3%;right:3%;bottom:25px;background:#171717;color:white;padding:12px;border-radius:12px;font:14px sans-serif;box-shadow:0 2px 15px #000";
       let audio = document.createElement("audio");
       audio.controls = true;
+      audio.disableRemotePlayback = true;
       audio.loop = true;
       audio.style = "width:100%";
       let info = document.createElement("div");
