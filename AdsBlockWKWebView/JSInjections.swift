@@ -418,7 +418,20 @@ enum JSInjections {
       if (!s?.init?.length || !s.media?.length) {
         throw Error("No audio data found in __sabrStreams");
       }
-      let chunks = [s.init, s.media];
+      let init = new Uint8Array(s.init);
+      if (s.mimeType.includes("mp4")) {
+        for (let i = 4; i < init.length - 4; i++) {
+          if (init[i] === 109 && init[i + 1] === 100 &&
+              init[i + 2] === 104 && init[i + 3] === 100) {
+            let offset = init[i - 4] === 1 ? i + 28 : i + 20;
+            let length = init[i - 4] === 1 ? 8 : 4;
+            init.fill(0, offset, offset + length);
+            break;
+          }
+        }
+      }
+      //let chunks = [s.init, s.media];
+      let chunks = [init, s.media];
       let blob = new Blob(chunks, { type: s.mimeType }), url = URL.createObjectURL(blob);
       window.__umpAudioBlob = blob;
       window.__umpAudioUrl = url;
