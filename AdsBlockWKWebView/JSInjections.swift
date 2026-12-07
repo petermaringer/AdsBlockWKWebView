@@ -438,7 +438,8 @@ enum JSInjections {
       document.getElementById("__umpAudioTest")?.remove();
       let box = document.createElement("div");
       box.id = "__umpAudioTest";
-      box.style = "position:fixed;z-index:2147483647;left:3%;right:3%;bottom:25px;background:#171717;color:white;padding:12px;border-radius:12px;font:14px sans-serif;box-shadow:0 2px 15px #000";
+      //box.style = "position:fixed;z-index:2147483647;left:3%;right:3%;bottom:25px;background:#171717;color:white;padding:12px;border-radius:12px;font:14px sans-serif;box-shadow:0 2px 15px #000";
+      box.style = "position:fixed;z-index:2147483647;left:3%;right:3%;top:auto;bottom:25px;margin:0;background:#171717;color:white;padding:12px;border-radius:12px;font:14px sans-serif;box-shadow:0 2px 15px #000";
       let audio = document.createElement("audio");
       audio.controls = true;
       audio.loop = true;
@@ -446,7 +447,8 @@ enum JSInjections {
       audio.style = "width:100%";
       let info = document.createElement("div");
       info.textContent = s.mimeType + " · Itag " + s.itag + " · " + blob.size.toLocaleString() + " Bytes";
-      info.style = "margin:8px 0";
+      //info.style = "margin:8px 0";
+      info.style = "margin:8px 0;font:10px sans-serif;color:rgba(255,255,255,0.6)";
       let close = document.createElement("button");
       close.textContent = "Close";
       close.style = "float:right";
@@ -458,7 +460,10 @@ enum JSInjections {
       };
       box.append(audio, info, close);
       //document.body.append(box);
+      //document.documentElement.append(box);
+      box.setAttribute("popover", "manual");
       document.documentElement.append(box);
+      box.showPopover();
       audio.play().catch(e => {
         info.textContent = "Playback error: " + e.message;
       });
