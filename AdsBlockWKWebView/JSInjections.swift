@@ -389,7 +389,7 @@ enum JSInjections {
       box.append(audio, info, close);
       document.documentElement.append(box);
       audio.play().catch(e => {
-        info.textContent = "\nPlayback error: " + e.message;
+        info.textContent = "\\nPlayback error: " + e.message;
       });
     """
     static let youtubeDiscardCapture = """
