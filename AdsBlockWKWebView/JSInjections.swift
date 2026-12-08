@@ -66,7 +66,8 @@ enum JSInjections {
     """
     static let youtubeCaptureStream = """
       let originalFetch = window.fetch, X = XMLHttpRequest.prototype, originalOpen = X.open, originalSend = X.send;
-      let player, wasMuted;
+      //let player, wasMuted;
+      let player, wasMuted, videoElement;
       try {
         let U = x => x instanceof Uint8Array ? x : new Uint8Array(x),
           V = (a, p) => {
@@ -137,7 +138,8 @@ enum JSInjections {
             capturedReject = j;
           }),
           captured = false;
-        function save(url, method, body, source) {
+        //function save(url, method, body, source) {
+        function save(url, method, body) {
           if (captured || method !== "POST" || !url || !url.includes("googlevideo.com") || !url.includes("sabr=1") || body == null) return;
           captured = true;
           let task = body instanceof ArrayBuffer ? Promise.resolve(body.slice(0)) :
@@ -165,7 +167,8 @@ enum JSInjections {
         };
         X.send = function(body) {
           try {
-            save(this.__sabrUrl, this.__sabrMethod, body, "XMLHttpRequest");
+            //save(this.__sabrUrl, this.__sabrMethod, body, "XMLHttpRequest");
+            save(this.__sabrUrl, this.__sabrMethod, body);
           } catch (e) {}
           return originalSend.apply(this, arguments);
         };
@@ -175,6 +178,7 @@ enum JSInjections {
         player.mute();
         player.seekTo(0, true);
         player.playVideo();
+        videoElement = player.querySelector("video");
         let fresh;
         try {
           fresh = await Promise.race([
@@ -337,6 +341,9 @@ enum JSInjections {
         throw e;
       } finally {
         if (player && typeof wasMuted === "boolean") {
+          let start = Date.now();
+          while (videoElement && videoElement.currentTime < 1 && Date.now() - start < 15000)
+            await new Promise(r => setTimeout(r, 100));
           player.pauseVideo();
           if (wasMuted) player.mute();
           else player.unMute();
@@ -349,13 +356,28 @@ enum JSInjections {
       if (!s?.init?.length || !s.media?.length) {
         throw Error("No audio data found in __sabrStreams");
       }
+      let old = document.getElementById("__umpAudioTest");
+      if (old) {
+        let audio = old.querySelector("audio");
+        audio?.pause();
+        audio?.removeAttribute("src");
+        audio?.load();
+        if (window.__umpAudioUrl) URL.revokeObjectURL(window.__umpAudioUrl);
+        delete window.__umpAudioBlob;
+        delete window.__umpAudioUrl;
+        old.remove();
+      }
       let init = new Uint8Array(s.init);
       if (s.mimeType.includes("mp4")) {
         for (let i = 4; i < init.length - 4; i++) {
           if (init[i] === 109 && init[i + 1] === 100 &&
               init[i + 2] === 104 && init[i + 3] === 100) {
-            let offset = init[i - 4] === 1 ? i + 28 : i + 20;
+            /*let offset = init[i - 4] === 1 ? i + 28 : i + 20;
             let length = init[i - 4] === 1 ? 8 : 4;
+            init.fill(0, offset, offset + length);*/
+            let version = init[i + 4];
+            let offset = version === 1 ? i + 28 : i + 20;
+            let length = version === 1 ? 8 : 4;
             init.fill(0, offset, offset + length);
             break;
           }
@@ -365,7 +387,7 @@ enum JSInjections {
       let blob = new Blob(chunks, { type: s.mimeType }), url = URL.createObjectURL(blob);
       window.__umpAudioBlob = blob;
       window.__umpAudioUrl = url;
-      document.getElementById("__umpAudioTest")?.remove();
+      //document.getElementById("__umpAudioTest")?.remove();
       let box = document.createElement("div");
       box.id = "__umpAudioTest";
       box.style = "position:fixed;z-index:2147483647;left:3%;right:3%;bottom:25px;background:#171717;color:white;padding:12px;border-radius:12px;font:14px sans-serif;box-shadow:0 2px 15px #000";
@@ -375,15 +397,20 @@ enum JSInjections {
       audio.src = url;
       audio.style = "width:100%";
       let info = document.createElement("div");
-      info.textContent = s.mimeType + " · Itag " + s.itag + " · " + blob.size.toLocaleString() + " Bytes";
+      //info.textContent = s.mimeType + " · Itag " + s.itag + " · " + blob.size.toLocaleString() + " Bytes";
+      info.textContent = "Details: " + s.mimeType + " · Itag " + s.itag + " · " + blob.size.toLocaleString() + " Bytes";
       info.style = "margin:8px 0;font:10px sans-serif;color:rgba(255,255,255,0.6)";
       let close = document.createElement("button");
       close.textContent = "Close";
-      close.style = "float:right";
+      //close.style = "float:right";
+      close.style = "float:right;color:rgba(255,255,255,0.6)";
       close.onclick = () => {
         audio.pause();
         audio.removeAttribute("src");
         audio.load();
+        URL.revokeObjectURL(url);
+        delete window.__umpAudioBlob;
+        delete window.__umpAudioUrl;
         box.remove();
       };
       box.append(audio, info, close);
