@@ -396,7 +396,7 @@ enum JSInjections {
           //return blob.size;
           return new Blob([output.target.buffer], {type: "video/mp4"});
         } catch (error) {
-          alert("Video muxing failed:\n" + error.message);
+          alert("Video muxing failed:\\n" + error.message);
         }
       })();
     """
