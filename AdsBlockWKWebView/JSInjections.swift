@@ -354,20 +354,7 @@ enum JSInjections {
     static let youtubeDownloadVideo = """
       (async () => {
         try {
-          if (!window.Mediabunny) {
-            const nonce = document.querySelector("script[nonce]")?.nonce;
-            if (!nonce) throw new Error("YouTube script nonce not found.");
-            window.__mediabunnyPolicy ||= trustedTypes.createPolicy("mediabunny-loader", {createScriptURL: url => url});
-            await new Promise((resolve, reject) => {
-              const script = document.createElement("script");
-              script.nonce = nonce;
-              script.src = window.__mediabunnyPolicy.createScriptURL("https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.cjs");
-              script.onload = resolve;
-              script.onerror = () => reject(new Error("Mediabunny CDN loading failed."));
-              document.head.appendChild(script);
-            });
-          }
-          const M = window.Mediabunny;
+          const M = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.mjs");
           const audio = window.__sabrStreams?.find(s => s.type === "audio");
           const video = window.__sabrStreams?.find(s => s.type === "video");
           if (!audio?.init?.length || !audio?.media?.length || !video?.init?.length || !video?.media?.length) throw new Error("Audio or video data is missing.");
