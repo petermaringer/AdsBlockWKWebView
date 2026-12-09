@@ -355,65 +355,37 @@ enum JSInjections {
       (async () => {
         try {
           if (!window.Mediabunny) {
+            const nonce = document.querySelector("script[nonce]")?.nonce;
+            if (!nonce) throw new Error("YouTube script nonce not found.");
+            window.__mediabunnyPolicy ||= trustedTypes.createPolicy("mediabunny-loader", {createScriptURL: url => url});
             await new Promise((resolve, reject) => {
               const script = document.createElement("script");
-              script.src = "https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.cjs";
+              script.nonce = nonce;
+              script.src = window.__mediabunnyPolicy.createScriptURL("https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.cjs");
               script.onload = resolve;
-              script.onerror = () => reject(new Error("Mediabunny konnte nicht geladen werden."));
+              script.onerror = () => reject(new Error("Mediabunny CDN loading failed."));
               document.head.appendChild(script);
             });
           }
           const M = window.Mediabunny;
           const audio = window.__sabrStreams?.find(s => s.type === "audio");
           const video = window.__sabrStreams?.find(s => s.type === "video");
-          if (!audio?.init?.length || !audio?.media?.length || !video?.init?.length || !video?.media?.length) {
-            throw new Error("Audio- oder Videodaten fehlen.");
-          }
+          if (!audio?.init?.length || !audio?.media?.length || !video?.init?.length || !video?.media?.length) throw new Error("Audio or video data is missing.");
           const createInput = stream => {
             if (stream.mimeType.includes("mp4")) {
-              const initInput = new M.Input({
-                source: new M.BlobSource(new Blob([stream.init], {type: stream.mimeType})),
-                formats: M.ALL_FORMATS
-              });
-              return new M.Input({
-                source: new M.BlobSource(new Blob([stream.media], {type: stream.mimeType})),
-                formats: M.ALL_FORMATS,
-                initInput
-              });
+              const initInput = new M.Input({source: new M.BlobSource(new Blob([stream.init], {type: stream.mimeType})), formats: M.ALL_FORMATS});
+              return new M.Input({source: new M.BlobSource(new Blob([stream.media], {type: stream.mimeType})), formats: M.ALL_FORMATS, initInput});
             }
-            return new M.Input({
-              source: new M.BlobSource(new Blob([stream.init, stream.media], {type: stream.mimeType})),
-              formats: M.ALL_FORMATS
-            });
+            return new M.Input({source: new M.BlobSource(new Blob([stream.init, stream.media], {type: stream.mimeType})), formats: M.ALL_FORMATS});
           };
-          const output = new M.Output({
-            format: new M.Mp4OutputFormat(),
-            target: new M.BufferTarget()
-          });
-          const videoConversion = await M.Conversion.init({
-            input: createInput(video),
-            output,
-            composable: true,
-            audio: {discard: true}
-          });
-          const audioConversion = await M.Conversion.init({
-            input: createInput(audio),
-            output,
-            composable: true,
-            video: {discard: true}
-          });
-          if (!videoConversion.utilizedTracks.length || !audioConversion.utilizedTracks.length) {
-            throw new Error("Audio oder Video konnte nicht übernommen werden.");
-          }
+          const output = new M.Output({format: new M.Mp4OutputFormat(), target: new M.BufferTarget()});
+          const videoConversion = await M.Conversion.init({input: createInput(video), output, composable: true, audio: {discard: true}});
+          const audioConversion = await M.Conversion.init({input: createInput(audio), output, composable: true, video: {discard: true}});
+          if (!videoConversion.utilizedTracks.length || !audioConversion.utilizedTracks.length) throw new Error("Audio or video could not be included.");
           await output.start();
-          await Promise.all([
-            videoConversion.execute(),
-            audioConversion.execute()
-          ]);
+          await Promise.all([videoConversion.execute(), audioConversion.execute()]);
           await output.finalize();
-          if (!output.target.buffer) {
-            throw new Error("Die Videodatei konnte nicht erstellt werden.");
-          }
+          if (!output.target.buffer) throw new Error("The video file could not be created.");
           const blob = new Blob([output.target.buffer], {type: "video/mp4"});
           const player = document.createElement("video");
           player.controls = true;
@@ -421,9 +393,10 @@ enum JSInjections {
           player.src = URL.createObjectURL(blob);
           player.style.cssText = "position:fixed;inset:10% 3%;width:94%;max-height:80%;z-index:2147483647;background:black";
           document.body.appendChild(player);
-          return blob.size;
+          //return blob.size;
+          return new Blob([output.target.buffer], {type: "video/mp4"});
         } catch (error) {
-          alert("Video muxing failed:\\n" + error.message);
+          alert("Video muxing failed:\n" + error.message);
         }
       })();
     """
