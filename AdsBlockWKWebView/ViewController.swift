@@ -1300,6 +1300,14 @@ navlist(last20): \(navlist)
             }
             //showAlert("YouTube stream captured successfully!")
             showAlert(type: "select", title: "Select", "How do you want to die?", buttonTitles: ["Download Video", "Download Audio", "Play Audio", "Discard"], buttonStyles: [.default, .default, .default, .destructive]) { [unowned self] (response, _) in
+              if response as? Int == 1 {
+                webView.callAsyncJavaScript(JSInjections.UserActions.youtubeDownloadVideo, arguments: [:], in: nil, in: .page) { [unowned self] result in
+                  if case .failure(let error) = result {
+                    let message = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
+                    showAlert("Video download failed:\n\(message)")
+                  }
+                }
+              }
               if response as? Int == 3 {
                 webView.callAsyncJavaScript(JSInjections.UserActions.youtubePlayAudio, arguments: [:], in: nil, in: .page) { [unowned self] result in
                   if case .failure(let error) = result {
