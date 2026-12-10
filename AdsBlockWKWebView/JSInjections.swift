@@ -366,13 +366,13 @@ enum JSInjections {
             return new M.Input({source: new M.BlobSource(new Blob([stream.init, stream.media], {type: stream.mimeType})), formats: M.ALL_FORMATS});
           };
           const output = new M.Output({format: new M.Mp4OutputFormat(), target: new M.BufferTarget()});
-          const videoConversion = await M.Conversion.init({input: createInput(video), output, composable: true, audio: {discard: true}});
-          const audioConversion = await M.Conversion.init({input: createInput(audio), output, composable: true, video: {discard: true}});
-          if (!videoConversion.utilizedTracks.length || !audioConversion.utilizedTracks.length) throw new Error("Audio or video could not be included.");
+          const videoConversion = await M.Conversion.init({input: createInput(video), output, composable: true, video: {codec: "avc", forceTranscode: true}, audio: {discard: true}});
+          const audioConversion = await M.Conversion.init({input: createInput(audio), output, composable: true, audio: {codec: "aac", forceTranscode: true}, video: {discard: true}});
+          if (!videoConversion.isValid || !audioConversion.isValid || !videoConversion.utilizedTracks.length || !audioConversion.utilizedTracks.length) throw new Error("Audio or video could not be included.");
           await output.start();
           await Promise.all([videoConversion.execute(), audioConversion.execute()]);
           await output.finalize();
-          if (!output.target.buffer) throw new Error("The video file could not be created.");
+          if (!output.target.buffer?.byteLength) throw new Error("The video file could not be created.");
           const blob = new Blob([output.target.buffer], {type: "video/mp4"});
           const player = document.createElement("video");
           player.controls = true;
