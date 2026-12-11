@@ -352,7 +352,7 @@ enum JSInjections {
       }
     """
     static let youtubeDownloadVideo = """
-      (async () => {
+      return (async () => {
         try {
           const M = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.mjs");
           const audio = window.__sabrStreams?.find(s => s.type === "audio");
