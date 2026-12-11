@@ -358,6 +358,9 @@ enum JSInjections {
           const audio = window.__sabrStreams?.find(s => s.type === "audio");
           const video = window.__sabrStreams?.find(s => s.type === "video");
           if (!audio?.init?.length || !audio?.media?.length || !video?.init?.length || !video?.media?.length) throw new Error("Audio or video data is missing.");
+          const playerElement = document.getElementById("movie_player");
+          const title = playerElement?.getPlayerResponse?.()?.videoDetails?.title || window.ytInitialPlayerResponse?.videoDetails?.title;
+          if (!title) throw new Error("YouTube video title not found.");
           const createInput = stream => {
             if (stream.mimeType.includes("mp4")) {
               const initInput = new M.Input({source: new M.BlobSource(new Blob([stream.init], {type: stream.mimeType})), formats: M.ALL_FORMATS});
@@ -380,10 +383,15 @@ enum JSInjections {
           player.src = URL.createObjectURL(blob);
           player.style.cssText = "position:fixed;inset:10% 3%;width:94%;max-height:80%;z-index:2147483647;background:black";
           document.body.appendChild(player);
-          //return blob.size;
-          return new Blob([output.target.buffer], {type: "video/mp4"});
+          const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result.split(",")[1]);
+            reader.onerror = () => reject(new Error("Video data could not be prepared for transfer."));
+            reader.readAsDataURL(new Blob([output.target.buffer], {type: "video/mp4"}));
+          });
+          return {base64, title};
         } catch (error) {
-          alert("Video muxing failed:\\n" + error.message);
+          throw new Error("Video muxing failed: " + error.message);
         }
       })();
     """

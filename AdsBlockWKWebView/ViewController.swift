@@ -865,9 +865,10 @@ var wkdownloadPath = ""
 var wkdownloadMimeType: String? = nil
 //@available(iOS 14.5, *)
 extension ViewController: WKDownloadDelegate {
-  func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
-    var url = URL.docDir.appending("Downloads/\(suggestedFilename)")
+  func determineDownloadTargetURL(downloadFolder: String, suggestedFilename: String) -> URL {
+    var url = URL.docDir.appending("\(downloadFolder)\(suggestedFilename)")
     let folder = url.deletingLastPathComponent()
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     let ext = url.pathExtension
     let filename = url.deletingPathExtension().lastPathComponent
     var counter = 1
@@ -876,7 +877,11 @@ extension ViewController: WKDownloadDelegate {
       url = folder.appendingPathComponent(newFilename).appendingPathExtension(ext)
       counter += 1
     }
-    wkdownloadPath = "Downloads/\(url.lastPathComponent)"
+    return url
+  }
+  func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+    let url = determineDownloadTargetURL(downloadFolder: "Downloads/", suggestedFilename: suggestedFilename)
+    wkdownloadPath = String(url.path.dropFirst(URL.docDir.path.count + 1))
     wkdownloadMimeType = response.mimeType
     let sourceURL = download.originalRequest?.url?.absoluteString ?? response.url?.absoluteString ?? ""
     lb.text! += " wkD:\(sourceURL)"
@@ -891,6 +896,9 @@ extension ViewController: WKDownloadDelegate {
     lb.text! += " STOP err:\(err.code)"
   }
   func downloadDidFinish(_ download: WKDownload) {
+    finishDownload()
+  }
+  func finishDownload() {
     let supportedMimeTypes = ["text/html", "text/plain", "text/csv", "application/pdf", "application/json", "image/*", "audio/*", "video/*"]
     let isSupported = (wkdownloadMimeType?.lowercased()).map { mime in supportedMimeTypes.contains { $0.hasSuffix("/*") ? mime.hasPrefix(String($0.dropLast())) : mime == $0 } } ?? false
     if isSupported {
@@ -1300,11 +1308,34 @@ navlist(last20): \(navlist)
             }
             //showAlert("YouTube stream captured successfully!")
             showAlert(type: "select", title: "Select", "How do you want to die?", buttonTitles: ["Download Video", "Download Audio", "Play Audio", "Discard"], buttonStyles: [.default, .default, .default, .destructive]) { [unowned self] (response, _) in
+              /*if response as? Int == 1 {
+                webView.callAsyncJavaScript(JSInjections.UserActions.youtubeDownloadVideo, arguments: [:], in: nil, in: .page) { [unowned self] result in
+                  if case .failure(let error) = result {
+                    let message = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
+                    showAlert("Video download failed:\n\(message)")
+                  }
+                }
+              }*/
               if response as? Int == 1 {
                 webView.callAsyncJavaScript(JSInjections.UserActions.youtubeDownloadVideo, arguments: [:], in: nil, in: .page) { [unowned self] result in
                   if case .failure(let error) = result {
                     let message = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
                     showAlert("Video download failed:\n\(message)")
+                    return
+                  }
+                  guard case .success(let value) = result, let output = value as? [String: Any], let base64 = output["base64"] as? String, let title = output["title"] as? String, let data = Data(base64Encoded: base64) else {
+                    showAlert("Video download failed:\nInvalid video data received.")
+                    return
+                  }
+                  do {
+                    let filename = title.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "_") + ".mp4"
+                    let url = determineDownloadTargetURL(downloadFolder: "Downloads/YouTube/", suggestedFilename: filename)
+                    try data.write(to: url)
+                    wkdownloadPath = String(url.path.dropFirst(URL.docDir.path.count + 1))
+                    wkdownloadMimeType = "video/mp4"
+                    finishDownload()
+                  } catch {
+                    showAlert("Video download failed:\n\(error.localizedDescription)")
                   }
                 }
               }
