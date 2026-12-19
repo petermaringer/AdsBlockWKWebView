@@ -234,7 +234,8 @@ struct alertObj {
   let disableHaptic: Bool?
   let sourceView: UIView?
   let sourceRect: CGRect?
-  let sourceArrow: Bool?
+  //let sourceArrow: Bool?
+  let sourceArrow: UIPopoverArrowDirection?
   let sourceID: String?
   let autoDismissAfter: Double?
   let custom: Any?
@@ -1011,7 +1012,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
   @objc internal func onMenu1(sender: Any) {
     //HttpServer.instance.server.stop()
     UIPasteboard.general.items = []
-    showAlert(style: .actionSheet, title: nil, "Clipboard was cleared.", buttonStyles: [.cancel], disableHaptic: true, sourceView: urlField, sourceRect: CGRect(x: urlField.bounds.midX, y: urlField.bounds.maxY + 43, width: 0, height: 0), sourceArrow: false, autoDismissAfter: 0.25)
+    //showAlert(style: .actionSheet, title: nil, "Clipboard was cleared.", buttonStyles: [.cancel], disableHaptic: true, sourceView: urlField, sourceRect: CGRect(x: urlField.bounds.midX, y: urlField.bounds.maxY + 43, width: 0, height: 0), sourceArrow: false, autoDismissAfter: 0.25)
+    showAlert(style: .actionSheet, title: nil, "Clipboard was cleared.", buttonStyles: [.cancel], disableHaptic: true, sourceView: urlField, sourceRect: CGRect(x: urlField.bounds.midX, y: urlField.bounds.maxY + 43, width: 0, height: 0), sourceArrow: [], autoDismissAfter: 0.25)
   }
   
   func textFieldDidBeginEditing(_ textField: UITextField) {
@@ -1068,7 +1070,7 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
       hapticImpactFB.impactOccurred()
       
       //urlField.endEditing(true)
-      showAlert(type: "select", style: .actionSheet, title: nil, "Additional Actions:", buttonTitles: ["hi1", "hi2", "hi3", "Cancel"], disableHaptic: true, sourceView: button, sourceRect: CGRect(x: button.bounds.midX, y: button.bounds.maxY, width: 50, height: 30)) { [unowned self] (response, _) in
+      showAlert(type: "select", style: .actionSheet, title: nil, "Additional Actions:", buttonTitles: ["hi1", "hi2", "hi3", "Cancel"], disableHaptic: true, sourceView: button, sourceRect: CGRect(x: button.bounds.midX, y: button.bounds.maxY, width: 0, height: 0), sourceArrow: .up) { [unowned self] (response, _) in
         
       }
       
@@ -1916,7 +1918,7 @@ navlist(last20): \(navlist)
   
   var allowAlertDismiss = true
   
-  private func showAlert(type: String? = "alert", style: UIAlertController.Style? = .alert, title: String? = "Alert", _ message: String? = nil, input: String? = nil, buttonTitles: [String]? = ["OK", "Cancel"], buttonStyles: [UIAlertAction.Style]? = [.default, .cancel], defaultButton: Int? = nil, disableHaptic: Bool? = false, sourceView: UIView? = nil, sourceRect: CGRect? = nil, sourceArrow: Bool? = nil, sourceID: String? = nil, autoDismissAfter: Double? = nil, custom: Any? = nil, completionHandler: @escaping (Any?, Any?) -> Void = { _, _ in }) {
+  private func showAlert(type: String? = "alert", style: UIAlertController.Style? = .alert, title: String? = "Alert", _ message: String? = nil, input: String? = nil, buttonTitles: [String]? = ["OK", "Cancel"], buttonStyles: [UIAlertAction.Style]? = [.default, .cancel], defaultButton: Int? = nil, disableHaptic: Bool? = false, sourceView: UIView? = nil, sourceRect: CGRect? = nil, sourceArrow: UIPopoverArrowDirection? = nil, sourceID: String? = nil, autoDismissAfter: Double? = nil, custom: Any? = nil, completionHandler: @escaping (Any?, Any?) -> Void = { _, _ in }) {
     if message != "nextAlertObj" {
       alertObjArray.append(alertObj(type: type, style: style, title: title, message: message, input: input, buttonTitles: buttonTitles, buttonStyles: buttonStyles, defaultButton: defaultButton, disableHaptic: disableHaptic, sourceView: sourceView, sourceRect: sourceRect, sourceArrow: sourceArrow, sourceID: sourceID, autoDismissAfter: autoDismissAfter, custom: custom, completionHandler: completionHandler))
     }
@@ -2015,7 +2017,8 @@ navlist(last20): \(navlist)
       if selectButtonStyles.count > currentAlert.buttonStyles!.count && !selectButtonStyles.contains(.cancel) {
         selectButtonStyles[selectButtonStyles.count - 1] = .cancel
       }
-      for buttonIndex in currentAlert.buttonTitles!.indices.reversed() {
+      //for buttonIndex in currentAlert.buttonTitles!.indices.reversed() {}
+      for buttonIndex in currentAlert.buttonTitles!.indices {
         let button = UIAlertAction(title: currentAlert.buttonTitles![buttonIndex], style: selectButtonStyles[buttonIndex], handler: { _ in
           buttonPressed(buttonIndex + 1, nil)
         })
@@ -2073,9 +2076,10 @@ navlist(last20): \(navlist)
       }
       popover.sourceView = currentAlert.sourceView ?? view
       popover.sourceRect = currentAlert.sourceRect ?? popover.sourceView!.bounds
-      if currentAlert.sourceArrow == false {
+      /*if currentAlert.sourceArrow == false {
         popover.permittedArrowDirections = []
-      }
+      }*/
+      popover.permittedArrowDirections = currentAlert.sourceArrow ?? .any
     }
     if currentAlert.disableHaptic != true {
       hapticFB.notificationOccurred(.success)
