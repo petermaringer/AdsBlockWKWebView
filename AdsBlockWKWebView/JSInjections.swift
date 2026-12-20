@@ -376,13 +376,13 @@ enum JSInjections {
           await Promise.all([videoConversion.execute(), audioConversion.execute()]);
           await output.finalize();
           if (!output.target.buffer?.byteLength) throw new Error("The video file could not be created.");
-          const blob = new Blob([output.target.buffer], {type: "video/mp4"});
+          /*const blob = new Blob([output.target.buffer], {type: "video/mp4"});
           const player = document.createElement("video");
           player.controls = true;
           player.playsInline = true;
           player.src = URL.createObjectURL(blob);
           player.style.cssText = "position:fixed;inset:10% 3%;width:94%;max-height:80%;z-index:2147483647;background:black";
-          document.body.appendChild(player);
+          document.body.appendChild(player);*/
           const base64 = await new Promise((resolve, reject) => {
             const reader = new FileReader();
             reader.onload = () => resolve(reader.result.split(",")[1]);
@@ -391,7 +391,42 @@ enum JSInjections {
           });
           return {base64, title};
         } catch (error) {
-          throw new Error("Video muxing failed: " + error.message);
+          throw new Error("Video conversion failed: " + error.message);
+        }
+      })();
+    """
+    static let youtubeDownloadAudio = """
+      return (async () => {
+        try {
+          const M = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.mjs");
+          const audio = window.__sabrStreams?.find(s => s.type === "audio");
+          if (!audio?.init?.length || !audio?.media?.length) throw new Error("Audio data is missing.");
+          const playerElement = document.getElementById("movie_player");
+          const title = playerElement?.getPlayerResponse?.()?.videoDetails?.title || window.ytInitialPlayerResponse?.videoDetails?.title;
+          if (!title) throw new Error("YouTube video title not found.");
+          const createInput = stream => {
+            if (stream.mimeType.includes("mp4")) {
+              const initInput = new M.Input({source: new M.BlobSource(new Blob([stream.init], {type: stream.mimeType})), formats: M.ALL_FORMATS});
+              return new M.Input({source: new M.BlobSource(new Blob([stream.media], {type: stream.mimeType})), formats: M.ALL_FORMATS, initInput});
+            }
+            return new M.Input({source: new M.BlobSource(new Blob([stream.init, stream.media], {type: stream.mimeType})), formats: M.ALL_FORMATS});
+          };
+          const output = new M.Output({format: new M.Mp4OutputFormat(), target: new M.BufferTarget()});
+          const conversion = await M.Conversion.init({input: createInput(audio), output, composable: true, audio: {codec: "aac", forceTranscode: true}, video: {discard: true}});
+          if (!conversion.isValid || !conversion.utilizedTracks.length) throw new Error("Audio could not be included.");
+          await output.start();
+          await conversion.execute();
+          await output.finalize();
+          if (!output.target.buffer?.byteLength) throw new Error("The audio file could not be created.");
+          const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result.split(",")[1]);
+            reader.onerror = () => reject(new Error("Audio data could not be prepared for transfer."));
+            reader.readAsDataURL(new Blob([output.target.buffer], {type: "audio/mp4"}));
+          });
+          return {base64, title};
+        } catch (error) {
+          throw new Error("Audio conversion failed: " + error.message);
         }
       })();
     """

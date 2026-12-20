@@ -1253,7 +1253,7 @@ navlist(last20): \(navlist)
       showAlert(title: "Important", buttonTitles: ["Acknowledge"], defaultButton: 0) { (response, _) in
         self.lb.text! += " RES:\(response!)"
       }
-      showAlert(type: "confirm", title: "Alert2", "Want to die?", defaultButton: 1) { (response, _) in
+      showAlert(type: "confirm", title: "Alert2", "Want to die?", defaultButton: 0) { (response, _) in
         self.lb.text! += " RES:\(response!)"
         if response as? Bool == true {
           self.showAlert(type: "select", title: "Select", "How do you want to die?", buttonTitles: ["natural death", "suicide", "heart attack"], buttonStyles: [.default, .default, .default], defaultButton: 0) { (response, _) in
@@ -1265,10 +1265,10 @@ navlist(last20): \(navlist)
               player?.replaceCurrentItem(with: item)
               player?.play()
               updateNowPlayingInfo()
-              self.showAlert(type: "prompt", title: "Alert4", "How do you want to die?", input: "accident or \(streams[currentStreamIndex].name)", defaultButton: 0) { (response, _) in
+              self.showAlert(type: "prompt", title: "Alert4", "How do you want to die?", input: "accident or \(streams[currentStreamIndex].name)", defaultButton: 1) { (response, _) in
                 self.lb.text! += " RES:\(response ?? "nil")"
                 if response != nil {
-                  self.showAlert(type: "confirm", style: .actionSheet, title: nil, "2nd", buttonStyles: [.destructive, .cancel], defaultButton: 0, disableHaptic: true, autoDismissAfter: 5)
+                  self.showAlert(type: "confirm", style: .actionSheet, title: nil, "2nd", buttonStyles: [.destructive, .cancel], defaultButton: 1, disableHaptic: true, autoDismissAfter: 5)
                 }
               }
             }
@@ -1338,6 +1338,29 @@ navlist(last20): \(navlist)
                     finishDownload()
                   } catch {
                     showAlert("Video download failed:\n\(error.localizedDescription)")
+                  }
+                }
+              }
+              if response as? Int == 2 {
+                webView.callAsyncJavaScript(JSInjections.UserActions.youtubeDownloadAudio, arguments: [:], in: nil, in: .page) { [unowned self] result in
+                  if case .failure(let error) = result {
+                    let message = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
+                    showAlert("Audio download failed:\n\(message)")
+                    return
+                  }
+                  guard case .success(let value) = result, let output = value as? [String: Any], let base64 = output["base64"] as? String, let title = output["title"] as? String, let data = Data(base64Encoded: base64) else {
+                    showAlert("Audio download failed:\nInvalid audio data received.")
+                    return
+                  }
+                  do {
+                    let filename = title.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "_") + ".m4a"
+                    let url = determineDownloadTargetURL(downloadFolder: "Downloads/YouTube/", suggestedFilename: filename)
+                    try data.write(to: url)
+                    wkdownloadPath = String(url.path.dropFirst(URL.docDir.path.count + 1))
+                    wkdownloadMimeType = "audio/mp4"
+                    finishDownload()
+                  } catch {
+                    showAlert("Audio download failed:\n\(error.localizedDescription)")
                   }
                 }
               }
@@ -2067,8 +2090,11 @@ navlist(last20): \(navlist)
       alert.addAction(button1)
     }
     
-    if currentAlert.defaultButton != nil {
+    /*if currentAlert.defaultButton != nil {
       alert.preferredAction = alert.actions[abs(currentAlert.defaultButton! - alert.actions.count + 1)]
+    }*/
+    if currentAlert.defaultButton != nil {
+      alert.preferredAction = alert.actions[currentAlert.defaultButton!]
     }
     if currentAlert.style == .actionSheet, let popover = alert.popoverPresentationController {
       if !alert.actions.contains(where: { $0.style == .cancel }) {
