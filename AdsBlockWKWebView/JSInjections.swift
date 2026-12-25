@@ -303,9 +303,14 @@ enum JSInjections {
           if (!Object.keys(next).length && !streams.every(s => s.progress.lastSeq >= s.progress.endSegment))
             throw Error("No new segments: " + JSON.stringify(streams.map(s => ({ itag: s.itag, progress: s.progress }))));
         }
-        for (let i = 0; i < 40; i++) {
+        /*for (let i = 0; i < 40; i++) {
           await request(i === 0);
           if (streams.every(s => s.progress.endSegment && s.progress.lastSeq >= s.progress.endSegment)) break;
+        }*/
+        for (let i = 0; i < 40000; i++) {
+          await request(i === 0);
+          if (streams.every(s => s.progress.endSegment && s.progress.lastSeq >= s.progress.endSegment)) break;
+          if (i === 39999) throw Error("Maximum request limit reached.");
         }
         let complete = streams.every(s =>
             s.progress.endSegment &&
