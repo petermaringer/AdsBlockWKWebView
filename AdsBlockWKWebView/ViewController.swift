@@ -186,6 +186,29 @@ let streams: [Stream] = [
 ]
 var currentStreamIndex = 0
 var player: AVPlayer? = AVPlayer(url: streams[0].url)
+
+var playerWasPlaying = false
+extension ViewController {
+  @objc func handlePlayerRateChange(_ notification: Notification) {
+    guard let reason = notification.userInfo?[AVPlayer.rateDidChangeReasonKey] as? AVPlayer.RateDidChangeReason, reason == .setRateCalled else { return }
+    playerWasPlaying = (player?.rate ?? 0) > 0
+  }
+  @objc func handleAudioInterruption(_ notification: Notification) {
+    guard let userInfo = notification.userInfo, let typeValue = userInfo[AVAudioSessionInterruptionTypeKey] as? UInt, let type = AVAudioSession.InterruptionType(rawValue: typeValue) else { return }
+    if type == .ended && playerWasPlaying {
+      let optionsValue = userInfo[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+      let options = AVAudioSession.InterruptionOptions(rawValue: optionsValue)
+      if options.contains(.shouldResume) {
+        setAudioSession()
+        player?.play()
+        updateNowPlayingInfo()
+      } else {
+        playerWasPlaying = false
+      }
+    }
+  }
+}
+
 func updateNowPlayingInfo() {
   var nowPlayingInfo = [String: Any]()
   nowPlayingInfo[MPMediaItemPropertyTitle] = streams[currentStreamIndex].name
@@ -2838,6 +2861,9 @@ clearButton.backgroundColor = .fieldBgColor
     NotificationCenter.default.addObserver(self, selector: #selector(resignActive), name: .UIApplicationWillResignActive, object: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(becomeActive), name: .UIApplicationDidBecomeActive, object: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(willTerminate), name: .UIApplicationWillTerminate, object: nil)
+    
+    NotificationCenter.default.addObserver(self, selector: #selector(handlePlayerRateChange(_:)), name: AVPlayer.rateDidChangeNotification, object: player)
+    NotificationCenter.default.addObserver(self, selector: #selector(handleAudioInterruption(_:)), name: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance())
     
     let commandCenter = MPRemoteCommandCenter.shared()
     commandCenter.playCommand.addTarget { event in
