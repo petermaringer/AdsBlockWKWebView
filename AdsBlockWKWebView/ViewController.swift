@@ -2863,7 +2863,8 @@ clearButton.backgroundColor = .fieldBgColor
     NotificationCenter.default.addObserver(self, selector: #selector(willTerminate), name: .UIApplicationWillTerminate, object: nil)
     
     NotificationCenter.default.addObserver(self, selector: #selector(handlePlayerRateChange(_:)), name: AVPlayer.rateDidChangeNotification, object: player)
-    NotificationCenter.default.addObserver(self, selector: #selector(handleAudioInterruption(_:)), name: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance())
+    //NotificationCenter.default.addObserver(self, selector: #selector(handleAudioInterruption(_:)), name: AVAudioSession.interruptionNotification, object: AVAudioSession.sharedInstance())
+    NotificationCenter.default.addObserver(self, selector: #selector(handleAudioInterruption(_:)), name: NSNotification.Name.AVAudioSessionInterruption, object: AVAudioSession.sharedInstance())
     
     let commandCenter = MPRemoteCommandCenter.shared()
     commandCenter.playCommand.addTarget { event in
