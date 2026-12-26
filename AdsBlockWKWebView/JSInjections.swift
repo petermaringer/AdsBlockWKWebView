@@ -26,6 +26,7 @@ enum JSInjections {
       let p = document.getElementById("movie_player"), v = p?.querySelector("video");
       if (!p || !v) throw Error("YouTube player not found");
       if (!Number.isFinite(v.currentTime)) throw Error("Invalid playback position");
+      postToListener("youtubeProgress:0");
       window.__sabrWasMuted = p.isMuted();
       p.mute();
       try {
@@ -37,6 +38,7 @@ enum JSInjections {
             await new Promise(r => setTimeout(r, 100));
           }
         }
+        postToListener("youtubeProgress:5");
         let cutoff = v.currentTime - 2;
         let tracks = [...(v.audioTracks || []), ...(v.videoTracks || [])], buffers = [...new Set(tracks.map(q => q.sourceBuffer).filter(Boolean))];
         if (!buffers.length) throw Error("No ManagedSourceBuffer found");
@@ -57,6 +59,7 @@ enum JSInjections {
             await done;
           }
         }
+        postToListener("youtubeProgress:10");
       } catch (e) {
         if (window.__sabrWasMuted) p.mute();
         else p.unMute();
@@ -215,8 +218,8 @@ enum JSInjections {
           base = top.filter(x => ![2, 3, 4, 16, 17].includes(x.f)),
           client = base.find(x => x.f === 1 && x.w === 2);
         if (!client) throw Error("ClientAbrState missing");
-        let round = {}, requests = [],
-          total = Object.fromEntries(streams.map(s => [s.itag, 0]));
+        //let round = {}, requests = [], total = Object.fromEntries(streams.map(s => [s.itag, 0]));
+        let round = {}, requests = [], lastReportedProgress = 10, total = Object.fromEntries(streams.map(s => [s.itag, 0]));
         function range(f, r) {
           let tr = J(N(1, r.start), N(2, r.duration), N(3, 1000));
           return J(F(1, 2, f), N(2, r.start), N(3, r.duration), N(4, r.first), N(5, r.last), F(6, 2, tr));
@@ -302,6 +305,12 @@ enum JSInjections {
           });
           if (!Object.keys(next).length && !streams.every(s => s.progress.lastSeq >= s.progress.endSegment))
             throw Error("No new segments: " + JSON.stringify(streams.map(s => ({ itag: s.itag, progress: s.progress }))));
+          let progress = Math.min(...streams.map(s => s.progress.endSegment ? s.progress.lastSeq / s.progress.endSegment : 0));
+          let percent = Math.min(100, 10 + Math.floor(progress * 18) * 5);
+          if (percent > lastReportedProgress) {
+            lastReportedProgress = percent;
+            postToListener("youtubeProgress:" + percent);
+          }
         }
         /*for (let i = 0; i < 40; i++) {
           await request(i === 0);
@@ -359,6 +368,7 @@ enum JSInjections {
     static let youtubeDownloadVideo = """
       return (async () => {
         try {
+          postToListener("youtubeProgress:0");
           const M = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.mjs");
           const audio = window.__sabrStreams?.find(s => s.type === "audio");
           const video = window.__sabrStreams?.find(s => s.type === "video");
@@ -377,10 +387,28 @@ enum JSInjections {
           const videoConversion = await M.Conversion.init({input: createInput(video), output, composable: true, video: {codec: "avc", forceTranscode: true}, audio: {discard: true}});
           const audioConversion = await M.Conversion.init({input: createInput(audio), output, composable: true, audio: {codec: "aac", forceTranscode: true}, video: {discard: true}});
           if (!videoConversion.isValid || !audioConversion.isValid || !videoConversion.utilizedTracks.length || !audioConversion.utilizedTracks.length) throw new Error("Audio or video could not be included.");
+          let videoProgress = 0, audioProgress = 0, lastReportedProgress = 0;
+          const reportProgress = () => {
+            let percent = Math.floor((videoProgress + audioProgress) * 37.5);
+            if (percent > lastReportedProgress) {
+              lastReportedProgress = percent;
+              postToListener("youtubeProgress:" + percent);
+            }
+          };
+          videoConversion.onProgress = progress => {
+            videoProgress = progress;
+            reportProgress();
+          };
+          audioConversion.onProgress = progress => {
+            audioProgress = progress;
+            reportProgress();
+          };
           await output.start();
           await Promise.all([videoConversion.execute(), audioConversion.execute()]);
           await output.finalize();
           if (!output.target.buffer?.byteLength) throw new Error("The video file could not be created.");
+          lastReportedProgress = 76;
+          postToListener("youtubeProgress:76");
           /*const blob = new Blob([output.target.buffer], {type: "video/mp4"});
           const player = document.createElement("video");
           player.controls = true;
@@ -390,7 +418,11 @@ enum JSInjections {
           document.body.appendChild(player);*/
           const base64 = await new Promise((resolve, reject) => {
             const reader = new FileReader();
-            reader.onload = () => resolve(reader.result.split(",")[1]);
+            //reader.onload = () => resolve(reader.result.split(",")[1]);
+            reader.onload = () => {
+              postToListener("youtubeProgress:80");
+              resolve(reader.result.split(",")[1]);
+            };
             reader.onerror = () => reject(new Error("Video data could not be prepared for transfer."));
             reader.readAsDataURL(new Blob([output.target.buffer], {type: "video/mp4"}));
           });
@@ -403,6 +435,7 @@ enum JSInjections {
     static let youtubeDownloadAudio = """
       return (async () => {
         try {
+          postToListener("youtubeProgress:0");
           const M = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.mjs");
           const audio = window.__sabrStreams?.find(s => s.type === "audio");
           if (!audio?.init?.length || !audio?.media?.length) throw new Error("Audio data is missing.");
@@ -419,13 +452,26 @@ enum JSInjections {
           const output = new M.Output({format: new M.Mp4OutputFormat(), target: new M.BufferTarget()});
           const conversion = await M.Conversion.init({input: createInput(audio), output, composable: true, audio: {codec: "aac", forceTranscode: true}, video: {discard: true}});
           if (!conversion.isValid || !conversion.utilizedTracks.length) throw new Error("Audio could not be included.");
+          let lastReportedProgress = 0;
+          conversion.onProgress = progress => {
+            let percent = Math.floor(progress * 75);
+            if (percent > lastReportedProgress) {
+              lastReportedProgress = percent;
+              postToListener("youtubeProgress:" + percent);
+            }
+          };
           await output.start();
           await conversion.execute();
           await output.finalize();
           if (!output.target.buffer?.byteLength) throw new Error("The audio file could not be created.");
+          postToListener("youtubeProgress:76");
           const base64 = await new Promise((resolve, reject) => {
             const reader = new FileReader();
-            reader.onload = () => resolve(reader.result.split(",")[1]);
+            //reader.onload = () => resolve(reader.result.split(",")[1]);
+            reader.onload = () => {
+              postToListener("youtubeProgress:80");
+              resolve(reader.result.split(",")[1]);
+            };
             reader.onerror = () => reject(new Error("Audio data could not be prepared for transfer."));
             reader.readAsDataURL(new Blob([output.target.buffer], {type: "audio/mp4"}));
           });

@@ -1322,12 +1322,14 @@ navlist(last20): \(navlist)
         webView.callAsyncJavaScript(JSInjections.UserActions.youtubeClearBuffer, arguments: [:], in: nil, in: .page) { [unowned self] result in
           if case .failure(let error) = result {
             let message = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
+            progressView.progress = 0
             showAlert("Failed to clear YouTube buffer:\n\(message)")
             return
           }
           webView.callAsyncJavaScript(JSInjections.UserActions.youtubeCaptureStream, arguments: [:], in: nil, in: .page) { [unowned self] result in
             if case .failure(let error) = result {
               let message = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
+              progressView.progress = 0
               showAlert("YouTube stream capture failed:\n\(message)")
               return
             }
@@ -1341,7 +1343,7 @@ navlist(last20): \(navlist)
                   }
                 }
               }*/
-              if response as? Int == 1 {
+              /*if response as? Int == 1 {
                 webView.callAsyncJavaScript(JSInjections.UserActions.youtubeDownloadVideo, arguments: [:], in: nil, in: .page) { [unowned self] result in
                   if case .failure(let error) = result {
                     let message = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
@@ -1363,8 +1365,45 @@ navlist(last20): \(navlist)
                     showAlert("Video download failed:\n\(error.localizedDescription)")
                   }
                 }
+              }*/
+              if response as? Int == 1 {
+                webView.callAsyncJavaScript(JSInjections.UserActions.youtubeDownloadVideo, arguments: [:], in: nil, in: .page) { [unowned self] result in
+                  if case .failure(let error) = result {
+                    let message = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
+                    progressView.progress = 0
+                    showAlert("Video download failed:\n\(message)")
+                    return
+                  }
+                  guard case .success(let value) = result, let output = value as? [String: Any], let base64 = output["base64"] as? String, let title = output["title"] as? String else {
+                    progressView.progress = 0
+                    showAlert("Video download failed:\nInvalid video data received.")
+                    return
+                  }
+                  progressView.progress = 0.88
+                  guard let data = Data(base64Encoded: base64) else {
+                    progressView.progress = 0
+                    showAlert("Video download failed:\nInvalid video data received.")
+                    return
+                  }
+                  progressView.progress = 0.96
+                  do {
+                    let filename = title.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "_") + ".mp4"
+                    let url = determineDownloadTargetURL(downloadFolder: "Downloads/YouTube/Video/", suggestedFilename: filename)
+                    try data.write(to: url)
+                    wkdownloadPath = String(url.path.dropFirst(URL.docDir.path.count + 1))
+                    wkdownloadMimeType = "video/mp4"
+                    progressView.progress = 1
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [unowned self] in
+                      progressView.progress = 0
+                    }
+                    finishDownload()
+                  } catch {
+                    progressView.progress = 0
+                    showAlert("Video download failed:\n\(error.localizedDescription)")
+                  }
+                }
               }
-              if response as? Int == 2 {
+              /*if response as? Int == 2 {
                 webView.callAsyncJavaScript(JSInjections.UserActions.youtubeDownloadAudio, arguments: [:], in: nil, in: .page) { [unowned self] result in
                   if case .failure(let error) = result {
                     let message = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
@@ -1383,6 +1422,43 @@ navlist(last20): \(navlist)
                     wkdownloadMimeType = "audio/mp4"
                     finishDownload()
                   } catch {
+                    showAlert("Audio download failed:\n\(error.localizedDescription)")
+                  }
+                }
+              }*/
+              if response as? Int == 2 {
+                webView.callAsyncJavaScript(JSInjections.UserActions.youtubeDownloadAudio, arguments: [:], in: nil, in: .page) { [unowned self] result in
+                  if case .failure(let error) = result {
+                    let message = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String ?? error.localizedDescription
+                    progressView.progress = 0
+                    showAlert("Audio download failed:\n\(message)")
+                    return
+                  }
+                  guard case .success(let value) = result, let output = value as? [String: Any], let base64 = output["base64"] as? String, let title = output["title"] as? String else {
+                    progressView.progress = 0
+                    showAlert("Audio download failed:\nInvalid audio data received.")
+                    return
+                  }
+                  progressView.progress = 0.88
+                  guard let data = Data(base64Encoded: base64) else {
+                    progressView.progress = 0
+                    showAlert("Audio download failed:\nInvalid audio data received.")
+                    return
+                  }
+                  progressView.progress = 0.96
+                  do {
+                    let filename = title.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "_") + ".m4a"
+                    let url = determineDownloadTargetURL(downloadFolder: "Downloads/YouTube/Audio/", suggestedFilename: filename)
+                    try data.write(to: url)
+                    wkdownloadPath = String(url.path.dropFirst(URL.docDir.path.count + 1))
+                    wkdownloadMimeType = "audio/mp4"
+                    progressView.progress = 1
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [unowned self] in
+                      progressView.progress = 0
+                    }
+                    finishDownload()
+                  } catch {
+                    progressView.progress = 0
                     showAlert("Audio download failed:\n\(error.localizedDescription)")
                   }
                 }
@@ -2933,7 +3009,7 @@ clearButton.backgroundColor = .fieldBgColor
       }
       webView.reload()
       
-      //DispatchQueue.main.asyncAfter(deadline: .now() + 7.0) {
+      //DispatchQueue.main.asyncAfter(deadline: .now() + 7.0) {}
       DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
         self.topNavBgView.backgroundColor = .viewBgColor
         self.webView3.removeFromSuperview()
@@ -2944,7 +3020,7 @@ clearButton.backgroundColor = .fieldBgColor
       lb.text! += " restoreD"
     }
     
-    //if (message.body as! String).hasPrefix("vs") && (message.body as! String).count > 2 && autoVideoDownloadPref == true {
+    //if (message.body as! String).hasPrefix("vs") && (message.body as! String).count > 2 && autoVideoDownloadPref == true {}
     if (message.body as! String).hasPrefix("vs") && (message.body as! String).count > 2 {
       
       showAlert("Download started")
@@ -2970,6 +3046,16 @@ clearButton.backgroundColor = .fieldBgColor
 downloadTask.resume()
       
       lb.text! += " VideoDownload"
+    }
+    
+    if (message.body as! String).hasPrefix("youtubeProgress:") {
+      let ytProgress = Float((message.body as! String).dropFirst("youtubeProgress:".count))!
+      progressView.progress = ytProgress / 100
+      if ytProgress == 100 {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [unowned self] in
+          progressView.progress = 0
+        }
+      }
     }
     
     if (message.body as! String).hasPrefix("Script") {
