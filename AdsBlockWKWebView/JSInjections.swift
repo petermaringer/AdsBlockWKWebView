@@ -440,8 +440,25 @@ enum JSInjections {
           const audio = window.__sabrStreams?.find(s => s.type === "audio");
           if (!audio?.init?.length || !audio?.media?.length) throw new Error("Audio data is missing.");
           const playerElement = document.getElementById("movie_player");
-          const title = playerElement?.getPlayerResponse?.()?.videoDetails?.title || window.ytInitialPlayerResponse?.videoDetails?.title;
+          //const title = playerElement?.getPlayerResponse?.()?.videoDetails?.title || window.ytInitialPlayerResponse?.videoDetails?.title;
+          const videoDetails = playerElement?.getPlayerResponse?.()?.videoDetails || window.ytInitialPlayerResponse?.videoDetails;
+          const videoTitle = videoDetails?.title;
+          const match = videoTitle?.match(/^(.+?)\\s+[–—-]\\s+(.+)$/);
+          const title = match ? match[2].trim() : videoTitle;
+          const artist = match ? match[1].trim() : "";
           if (!title) throw new Error("YouTube video title not found.");
+          const thumbnails = videoDetails?.thumbnail?.thumbnails;
+          const thumbnail = thumbnails?.reduce((best, item) => !best || item.width * item.height > best.width * best.height ? item : best, null);
+          if (!thumbnail) throw new Error("Cover image not found.");
+          const image = await createImageBitmap(await (await fetch(thumbnail.url)).blob());
+          const size = Math.min(image.width, image.height);
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 720;
+          canvas.getContext("2d").drawImage(image, (image.width - size) / 2, (image.height - size) / 2, size, size, 0, 0, 720, 720);
+          image.close();
+          const coverBlob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.9));
+          if (!coverBlob) throw new Error("Cover image conversion failed.");
+          const cover = new Uint8Array(await coverBlob.arrayBuffer());
           const createInput = stream => {
             if (stream.mimeType.includes("mp4")) {
               const initInput = new M.Input({source: new M.BlobSource(new Blob([stream.init], {type: stream.mimeType})), formats: M.ALL_FORMATS});
@@ -450,7 +467,9 @@ enum JSInjections {
             return new M.Input({source: new M.BlobSource(new Blob([stream.init, stream.media], {type: stream.mimeType})), formats: M.ALL_FORMATS});
           };
           const output = new M.Output({format: new M.Mp4OutputFormat(), target: new M.BufferTarget()});
-          const conversion = await M.Conversion.init({input: createInput(audio), output, composable: true, audio: {codec: "aac", forceTranscode: true}, video: {discard: true}});
+          output.setMetadataTags({title, artist, comment: "https://www.youtube.com/watch?v=" + videoDetails.videoId, images: [{data: cover, mimeType: "image/jpeg", kind: "coverFront"}]});
+          //const conversion = await M.Conversion.init({input: createInput(audio), output, composable: true, audio: {codec: "aac", forceTranscode: true}, video: {discard: true}});
+          const conversion = await M.Conversion.init({input: createInput(audio), output, composable: true, audio: {codec: "aac", bitrate: 160000, sampleRate: 44100, forceTranscode: true}, video: {discard: true}});
           if (!conversion.isValid || !conversion.utilizedTracks.length) throw new Error("Audio could not be included.");
           let lastReportedProgress = 0;
           conversion.onProgress = progress => {
@@ -475,7 +494,8 @@ enum JSInjections {
             reader.onerror = () => reject(new Error("Audio data could not be prepared for transfer."));
             reader.readAsDataURL(new Blob([output.target.buffer], {type: "audio/mp4"}));
           });
-          return {base64, title};
+          //return {base64, title};
+          return {base64, title: videoTitle};
         } catch (error) {
           throw new Error("Audio conversion failed: " + error.message);
         }
