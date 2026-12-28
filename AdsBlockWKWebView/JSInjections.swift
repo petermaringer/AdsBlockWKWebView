@@ -448,7 +448,8 @@ enum JSInjections {
           const artist = match ? match[1].trim() : "";
           if (!title) throw new Error("YouTube video title not found.");
           const thumbnails = videoDetails?.thumbnail?.thumbnails;
-          const thumbnail = thumbnails?.reduce((best, item) => !best || item.width * item.height > best.width * best.height ? item : best, null);
+          //const thumbnail = thumbnails?.reduce((best, item) => !best || item.width * item.height > best.width * best.height ? item : best, null);
+          const thumbnail = thumbnails?.filter(item => Math.abs(item.width / item.height - 16 / 9) < 0.02).reduce((best, item) => !best || item.width * item.height > best.width * best.height ? item : best, null);
           if (!thumbnail) throw new Error("Cover image not found.");
           const image = await createImageBitmap(await (await fetch(thumbnail.url)).blob());
           const size = Math.min(image.width, image.height);
@@ -469,7 +470,8 @@ enum JSInjections {
           const output = new M.Output({format: new M.Mp4OutputFormat(), target: new M.BufferTarget()});
           output.setMetadataTags({title, artist, comment: "https://www.youtube.com/watch?v=" + videoDetails.videoId, images: [{data: cover, mimeType: "image/jpeg", kind: "coverFront"}]});
           //const conversion = await M.Conversion.init({input: createInput(audio), output, composable: true, audio: {codec: "aac", forceTranscode: true}, video: {discard: true}});
-          const conversion = await M.Conversion.init({input: createInput(audio), output, composable: true, audio: {codec: "aac", bitrate: 160000, sampleRate: 44100, forceTranscode: true}, video: {discard: true}});
+          //const conversion = await M.Conversion.init({input: createInput(audio), output, composable: true, audio: {codec: "aac", bitrate: 160000, sampleRate: 44100, forceTranscode: true}, video: {discard: true}});
+          const conversion = await M.Conversion.init({input: createInput(audio), output, composable: true, audio: {codec: "aac", bitrate: 96000, sampleRate: 44100, forceTranscode: true}, video: {discard: true}});
           if (!conversion.isValid || !conversion.utilizedTracks.length) throw new Error("Audio could not be included.");
           let lastReportedProgress = 0;
           conversion.onProgress = progress => {
