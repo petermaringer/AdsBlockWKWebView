@@ -436,7 +436,10 @@ enum JSInjections {
       return (async () => {
         try {
           postToListener("youtubeProgress:0");
-          const M = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.mjs");
+          //const M = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.mjs");
+          const M = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/+esm");
+          const E = await import("https://cdn.jsdelivr.net/npm/@mediabunny/aac-encoder@1.66.5/+esm");
+          E.registerAacEncoder();
           const audio = window.__sabrStreams?.find(s => s.type === "audio");
           if (!audio?.init?.length || !audio?.media?.length) throw new Error("Audio data is missing.");
           const playerElement = document.getElementById("movie_player");
