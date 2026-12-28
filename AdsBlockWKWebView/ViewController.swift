@@ -99,7 +99,7 @@ extension UserDefaults {
   func exists(key: String) -> Bool {
     return object(forKey: key) != nil
   }
-  func setData(_ value: Any, key: String) {
+  /*func setData(_ value: Any, key: String) {
     let archivedObj = NSKeyedArchiver.archivedData(withRootObject: value)
     set(archivedObj, forKey: key)
   }
@@ -107,6 +107,18 @@ extension UserDefaults {
     //if let value = value(forKey: key) as? Data, 
     if let value = data(forKey: key), let obj = NSKeyedUnarchiver.unarchiveObject(with: value) as? T { return obj }
     return nil
+  }*/
+  func setData(_ value: Any, key: String) {
+    if let archivedObj = try? NSKeyedArchiver.archivedData(withRootObject: value, requiringSecureCoding: false) {
+      set(archivedObj, forKey: key)
+    }
+  }
+  func getData<T>(key: String) -> T? {
+    guard let value = data(forKey: key), let unarchiver = try? NSKeyedUnarchiver(forReadingFrom: value) else { return nil }
+    unarchiver.requiresSecureCoding = false
+    let obj = unarchiver.decodeObject(forKey: NSKeyedArchiveRootObjectKey) as? T
+    unarchiver.finishDecoding()
+    return obj
   }
   func fetch<T>(key: String, or value: Any) -> T {
     if exists(key: key) {
@@ -927,7 +939,7 @@ extension ViewController: WKDownloadDelegate {
     let isSupported = (wkdownloadMimeType?.lowercased()).map { mime in supportedMimeTypes.contains { $0.hasSuffix("/*") ? mime.hasPrefix(String($0.dropLast())) : mime == $0 } } ?? false
     if isSupported {
       //message: "Would you like to view this file in the app?", buttonTitles: "No", "Yes"
-      showAlert(type: "confirm", title: "Download Complete", "File downloaded to:\n\(wkdownloadPath)\n\nWould you like to view the file now?") { (response, _) in
+      showAlert(type: "confirm", title: "Download Complete", "File downloaded to:\n\n\(wkdownloadPath)\n\nWould you like to view the file now?") { (response, _) in
         if response as? Bool == true {
           self.url = "file:///" + wkdownloadPath
           self.startLoading()
@@ -1091,12 +1103,25 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
   @objc func buttonPressed(gesture: UILongPressGestureRecognizer) {
     if gesture.state == .began {
       hapticImpactFB.impactOccurred()
-      
       //urlField.endEditing(true)
-      showAlert(type: "select", style: .actionSheet, title: nil, "Additional Actions:", buttonTitles: ["hi1", "hi2", "hi3", "Cancel"], disableHaptic: true, sourceView: button, sourceRect: CGRect(x: button.bounds.midX, y: button.bounds.maxY, width: 0, height: 0), sourceArrow: .up) { [unowned self] (response, _) in
-        
+      showAlert(type: "select", style: .actionSheet, title: nil, "Additional Actions:", buttonTitles: ["Reload", "Trim Forward History", "hi3", "Cancel"], disableHaptic: true, sourceView: button, sourceRect: CGRect(x: button.bounds.midX, y: button.bounds.maxY, width: 0, height: 0), sourceArrow: .up) { [unowned self] (response, _) in
+        if response as? Int == 1 {
+          webView.reload()
+        }
+        if response as? Int == 2, let url = webView.url, let backItem = webView.backForwardList.backItem {
+          webView.goBack()
+          var attempts = 0
+          func wait() {
+            if !webView.isLoading && webView.backForwardList.currentItem === backItem || attempts >= 200 {
+              webView.load(URLRequest(url: url))
+            } else {
+              attempts += 1
+              DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: wait)
+            }
+          }
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: wait)
+        }
       }
-      
     }
   }
   
@@ -2418,7 +2443,7 @@ navlist(last20): \(navlist)
         UserDefaults.standard.synchronize()
         
         webViewPrefs = WKPreferences()
-        webViewPrefs.javaScriptEnabled = true
+        //webViewPrefs.javaScriptEnabled = true
         webViewPrefs.javaScriptCanOpenWindowsAutomatically = false
         
         webViewConfig = WKWebViewConfiguration()
@@ -2757,15 +2782,16 @@ clearButton.backgroundColor = .fieldBgColor
         
         if #unavailable(iOS 16) {
           let menuController: UIMenuController = UIMenuController.shared
-          menuController.isMenuVisible = true
+          //menuController.isMenuVisible = true
           menuController.arrowDirection = UIMenuControllerArrowDirection.down
-          menuController.setTargetRect(CGRect.zero, in: self.view)
+          //menuController.setTargetRect(CGRect.zero, in: self.view)
           let menuItem_1: UIMenuItem = UIMenuItem(title: "Clear", action: #selector(onMenu1(sender:)))
           //let menuItem_2: UIMenuItem = UIMenuItem(title: "Menu2", action: #selector(onMenu2(sender:)))
           //let menuItem_3: UIMenuItem = UIMenuItem(title: "Menu3", action: #selector(onMenu3(sender:)))
           //let myMenuItems: [UIMenuItem] = [menuItem_1, menuItem_2, menuItem_3]
           let myMenuItems: [UIMenuItem] = [menuItem_1]
           menuController.menuItems = myMenuItems
+          menuController.showMenu(from: self.view, rect: CGRect.zero)
         }
         
         button = UIButton(frame: CGRect.zero)
@@ -2931,7 +2957,7 @@ clearButton.backgroundColor = .fieldBgColor
     
     //avPVC = AVPlayerViewController()
     
-    NotificationCenter.default.addObserver(self, selector: #selector(focusNewWindow), name: .UIWindowDidResignKey, object: nil)
+    //NotificationCenter.default.addObserver(self, selector: #selector(focusNewWindow), name: .UIWindowDidResignKey, object: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(enterBackground), name: .UIApplicationDidEnterBackground, object: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(enterForeground), name: .UIApplicationWillEnterForeground, object: nil)
     NotificationCenter.default.addObserver(self, selector: #selector(resignActive), name: .UIApplicationWillResignActive, object: nil)
@@ -3137,7 +3163,7 @@ downloadTask.resume()
     }
   }
   
-  @objc private func focusNewWindow() {
+  /*@objc private func focusNewWindow() {
     if UIApplication.shared.windows.count > 1 && UIApplication.shared.windows[1].isHidden == false {
       ////
       //UIApplication.shared.windows[2].isHidden = true
@@ -3149,7 +3175,7 @@ downloadTask.resume()
       //navUrlArray.removeAll()
       //UIApplication.shared.windows[0].makeKeyAndVisible()
     }
-  }
+  }*/
   
   @objc private func enterBackground() {
     UIApplication.shared.isIdleTimerDisabled = false
