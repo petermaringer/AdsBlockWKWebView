@@ -440,7 +440,7 @@ enum JSInjections {
           const M = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/+esm");
           const E = await import("https://cdn.jsdelivr.net/npm/@mediabunny/aac-encoder@1.66.5/+esm");
           E.registerAacEncoder();*/
-          const M = await import("https://esm.sh/mediabunny@1.66.5?bundle=false");
+          /*const M = await import("https://esm.sh/mediabunny@1.66.5?bundle=false");
           const E = await import("https://esm.sh/@mediabunny/aac-encoder@1.66.5?deps=mediabunny@1.66.5&bundle=false");
           const C = await import("https://esm.sh/mediabunny@1.66.5/dist/modules/src/custom-coder.js?bundle=false");
           if (M.CustomAudioEncoder !== C.CustomAudioEncoder) throw new Error("Mediabunny module instances differ.");
@@ -448,7 +448,24 @@ enum JSInjections {
           //const encoder = C.customAudioEncoders.find(x => x.name === "AacEncoder");
           const encoder = C.customAudioEncoders.find(x => x.prototype instanceof C.CustomAudioEncoder);
           if (!encoder) throw new Error("Mediabunny AAC encoder is not registered.");
+          if (!encoder.supports("aac", {numberOfChannels: 2, sampleRate: 44100, bitrate: 96000})) throw new Error("Mediabunny AAC encoder does not support this configuration.");*/
+          
+          const MURL = "https://esm.sh/mediabunny@1.66.5?bundle=false";
+          const importMap = document.createElement("script");
+          importMap.type = "importmap";
+          const nonce = document.querySelector("script[nonce]")?.nonce;
+          if (nonce) importMap.nonce = nonce;
+          importMap.textContent = JSON.stringify({imports: {mediabunny: MURL}});
+          document.head.appendChild(importMap);
+          const M = await import(MURL);
+          const E = await import("https://esm.sh/@mediabunny/aac-encoder@1.66.5?external=mediabunny&bundle=false");
+          const C = await import("https://esm.sh/mediabunny@1.66.5/dist/modules/src/custom-coder.js?bundle=false");
+          if (M.CustomAudioEncoder !== C.CustomAudioEncoder) throw new Error("Mediabunny module instances differ.");
+          E.registerAacEncoder();
+          const encoder = C.customAudioEncoders.find(x => x.prototype instanceof C.CustomAudioEncoder);
+          if (!encoder) throw new Error("Mediabunny AAC encoder is not registered.");
           if (!encoder.supports("aac", {numberOfChannels: 2, sampleRate: 44100, bitrate: 96000})) throw new Error("Mediabunny AAC encoder does not support this configuration.");
+          
           const audio = window.__sabrStreams?.find(s => s.type === "audio");
           if (!audio?.init?.length || !audio?.media?.length) throw new Error("Audio data is missing.");
           const playerElement = document.getElementById("movie_player");
