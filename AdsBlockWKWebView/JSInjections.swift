@@ -450,14 +450,9 @@ enum JSInjections {
           if (!encoder) throw new Error("Mediabunny AAC encoder is not registered.");
           if (!encoder.supports("aac", {numberOfChannels: 2, sampleRate: 44100, bitrate: 96000})) throw new Error("Mediabunny AAC encoder does not support this configuration.");*/
           
-      const M = await import("https://esm.sh/mediabunny@1.66.5?bundle=false");
-      const E = await import("https://esm.sh/@mediabunny/aac-encoder@1.66.5?alias=mediabunny:mediabunny@1.66.5&bundle=false");
-      const C = await import("https://esm.sh/mediabunny@1.66.5/dist/modules/src/custom-coder.js?bundle=false");
-      if (M.CustomAudioEncoder !== C.CustomAudioEncoder) throw new Error("Mediabunny module instances differ.");
-      E.registerAacEncoder();
-      const encoder = C.customAudioEncoders.find(x => x.prototype instanceof C.CustomAudioEncoder);
-      if (!encoder) throw new Error("Mediabunny AAC encoder is not registered.");
-      if (!encoder.supports("aac", {numberOfChannels: 2, sampleRate: 44100, bitrate: 96000})) throw new Error("Mediabunny AAC encoder does not support this configuration.");
+          const M = await import("https://esm.sh/mediabunny@1.66.5?bundle=false");
+          const E = await import("https://esm.sh/@mediabunny/aac-encoder@1.66.5?alias=mediabunny:mediabunny@1.66.5&bundle=false");
+          E.registerAacEncoder();
           
           const audio = window.__sabrStreams?.find(s => s.type === "audio");
           if (!audio?.init?.length || !audio?.media?.length) throw new Error("Audio data is missing.");
@@ -503,10 +498,10 @@ enum JSInjections {
               postToListener("youtubeProgress:" + percent);
             }
           };
-          /*await output.start();
-          await conversion.execute();
-          await output.finalize();*/
           await output.start();
+          await conversion.execute();
+          await output.finalize();
+          /*await output.start();
           let mediaBunnyAacUsed = false;
           const originalEncode = encoder.prototype.encode;
           encoder.prototype.encode = function(...args) {
@@ -519,7 +514,7 @@ enum JSInjections {
             encoder.prototype.encode = originalEncode;
           }
           if (!mediaBunnyAacUsed) throw new Error("Mediabunny AAC encoder was not used.");
-          await output.finalize();
+          await output.finalize();*/
           if (!output.target.buffer?.byteLength) throw new Error("The audio file could not be created.");
           postToListener("youtubeProgress:76");
           const base64 = await new Promise((resolve, reject) => {
