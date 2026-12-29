@@ -445,7 +445,8 @@ enum JSInjections {
           const C = await import("https://esm.sh/mediabunny@1.66.5/dist/modules/src/custom-coder.js?bundle=false");
           if (M.CustomAudioEncoder !== C.CustomAudioEncoder) throw new Error("Mediabunny module instances differ.");
           E.registerAacEncoder();
-          const encoder = C.customAudioEncoders.find(x => x.name === "AacEncoder");
+          //const encoder = C.customAudioEncoders.find(x => x.name === "AacEncoder");
+          const encoder = C.customAudioEncoders.find(x => x.prototype instanceof C.CustomAudioEncoder);
           if (!encoder) throw new Error("Mediabunny AAC encoder is not registered.");
           if (!encoder.supports("aac", {numberOfChannels: 2, sampleRate: 44100, bitrate: 96000})) throw new Error("Mediabunny AAC encoder does not support this configuration.");
           const audio = window.__sabrStreams?.find(s => s.type === "audio");
