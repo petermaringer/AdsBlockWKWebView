@@ -452,6 +452,19 @@ enum JSInjections {
           
           const M = await import("https://esm.sh/mediabunny@1.66.5/es2022/mediabunny.mjs");
           const E = await import("https://esm.sh/@mediabunny/aac-encoder@1.66.5/X-ZG1lZGlhYnVubnlAMS42Ni41/es2022/aac-encoder.mjs");
+          //E.registerAacEncoder();
+          
+          const policy = trustedTypes.createPolicy("mediabunny-aac-encoder", {
+            createScriptURL: url => url
+          });
+          const NativeWorker = globalThis.Worker;
+          globalThis.Worker = new Proxy(NativeWorker, {
+            construct(target, args, newTarget) {
+              if (String(args[0]).startsWith("blob:"))
+                args[0] = policy.createScriptURL(String(args[0]));
+              return Reflect.construct(target, args, newTarget);
+            }
+          });
           E.registerAacEncoder();
           
           const audio = window.__sabrStreams?.find(s => s.type === "audio");
