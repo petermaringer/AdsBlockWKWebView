@@ -450,8 +450,8 @@ enum JSInjections {
           if (!encoder) throw new Error("Mediabunny AAC encoder is not registered.");
           if (!encoder.supports("aac", {numberOfChannels: 2, sampleRate: 44100, bitrate: 96000})) throw new Error("Mediabunny AAC encoder does not support this configuration.");*/
           
-          const M = await import("https://esm.sh/mediabunny@1.66.5?bundle=false");
-          const E = await import("https://esm.sh/@mediabunny/aac-encoder@1.66.5?alias=mediabunny:mediabunny@1.66.5&bundle=false");
+          const M = await import("https://esm.sh/mediabunny@1.66.5/es2022/mediabunny.mjs");
+          const E = await import("https://esm.sh/@mediabunny/aac-encoder@1.66.5/X-ZG1lZGlhYnVubnlAMS42Ni41/es2022/aac-encoder.mjs");
           E.registerAacEncoder();
           
           const audio = window.__sabrStreams?.find(s => s.type === "audio");
