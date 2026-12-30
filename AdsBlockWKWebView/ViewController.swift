@@ -1108,7 +1108,8 @@ class ViewController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKSc
         if response as? Int == 1 {
           webView.reload()
         }
-        if response as? Int == 2, let url = webView.url, let backItem = webView.backForwardList.backItem {
+        //if response as? Int == 2, let url = webView.url, let backItem = webView.backForwardList.backItem {}
+        if response as? Int == 2, webView.backForwardList.forwardItem != nil, let url = webView.url, let backItem = webView.backForwardList.backItem {
           webView.goBack()
           var attempts = 0
           func wait() {

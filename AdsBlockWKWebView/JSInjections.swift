@@ -436,36 +436,23 @@ enum JSInjections {
       return (async () => {
         try {
           postToListener("youtubeProgress:0");
-          /*//const M = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.mjs");
-          const M = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/+esm");
-          const E = await import("https://cdn.jsdelivr.net/npm/@mediabunny/aac-encoder@1.66.5/+esm");
-          E.registerAacEncoder();*/
-          /*const M = await import("https://esm.sh/mediabunny@1.66.5?bundle=false");
-          const E = await import("https://esm.sh/@mediabunny/aac-encoder@1.66.5?deps=mediabunny@1.66.5&bundle=false");
-          const C = await import("https://esm.sh/mediabunny@1.66.5/dist/modules/src/custom-coder.js?bundle=false");
-          if (M.CustomAudioEncoder !== C.CustomAudioEncoder) throw new Error("Mediabunny module instances differ.");
-          E.registerAacEncoder();
-          //const encoder = C.customAudioEncoders.find(x => x.name === "AacEncoder");
-          const encoder = C.customAudioEncoders.find(x => x.prototype instanceof C.CustomAudioEncoder);
-          if (!encoder) throw new Error("Mediabunny AAC encoder is not registered.");
-          if (!encoder.supports("aac", {numberOfChannels: 2, sampleRate: 44100, bitrate: 96000})) throw new Error("Mediabunny AAC encoder does not support this configuration.");*/
-          
+          //const M = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.mjs");
           const M = await import("https://esm.sh/mediabunny@1.66.5/es2022/mediabunny.mjs");
-          const E = await import("https://esm.sh/@mediabunny/aac-encoder@1.66.5/X-ZG1lZGlhYnVubnlAMS42Ni41/es2022/aac-encoder.mjs");
-          //E.registerAacEncoder();
-          
-          const policy = trustedTypes.createPolicy("mediabunny-aac-encoder", {
-            createScriptURL: url => url
-          });
-          const NativeWorker = globalThis.Worker;
-          globalThis.Worker = new Proxy(NativeWorker, {
-            construct(target, args, newTarget) {
-              if (String(args[0]).startsWith("blob:"))
-                args[0] = policy.createScriptURL(String(args[0]));
-              return Reflect.construct(target, args, newTarget);
-            }
-          });
-          E.registerAacEncoder();
+          const useSeparateAacEncoder = true;
+          if (useSeparateAacEncoder) {
+            const E = await import("https://esm.sh/@mediabunny/aac-encoder@1.66.5/X-ZG1lZGlhYnVubnlAMS42Ni41/es2022/aac-encoder.mjs");
+            const policy = trustedTypes.createPolicy("mediabunny-aac-encoder", {createScriptURL: url => url});
+            const NativeWorker = globalThis.Worker;
+            globalThis.Worker = new Proxy(NativeWorker, {
+              construct(target, args, newTarget) {
+                if (String(args[0]).startsWith("blob:")) args[0] = policy.createScriptURL(String(args[0]));
+                return Reflect.construct(target, args, newTarget);
+              }
+            });
+            E.registerAacEncoder();
+          }
+          const audioSettings = {numberOfChannels: 2, sampleRate: 44100, quality: new M.Quality({bitrate: 96000})};
+          if (!(await M.canEncodeAudio("aac", audioSettings))) throw new Error("AAC encoding is not supported with the requested configuration.");
           
           const audio = window.__sabrStreams?.find(s => s.type === "audio");
           if (!audio?.init?.length || !audio?.media?.length) throw new Error("Audio data is missing.");
@@ -501,7 +488,9 @@ enum JSInjections {
           output.setMetadataTags({title, artist, comment: "https://www.youtube.com/watch?v=" + videoDetails.videoId, images: [{data: cover, mimeType: "image/jpeg", kind: "coverFront"}]});
           //const conversion = await M.Conversion.init({input: createInput(audio), output, composable: true, audio: {codec: "aac", forceTranscode: true}, video: {discard: true}});
           //const conversion = await M.Conversion.init({input: createInput(audio), output, composable: true, audio: {codec: "aac", bitrate: 160000, sampleRate: 44100, forceTranscode: true}, video: {discard: true}});
-          const conversion = await M.Conversion.init({input: createInput(audio), output, composable: true, audio: {codec: "aac", bitrate: 96000, sampleRate: 44100, forceTranscode: true}, video: {discard: true}});
+          //const conversion = await M.Conversion.init({input: createInput(audio), output, composable: true, audio: {codec: "aac", bitrate: 96000, sampleRate: 44100, forceTranscode: true}, video: {discard: true}});
+          //const conversion = await M.Conversion.init({input: createInput(audio), output, composable: true, audio: {codec: "aac", quality: new M.Quality({bitrate: 96000}), sampleRate: 44100, forceTranscode: true}, video: {discard: true}});
+          const conversion = await M.Conversion.init({input: createInput(audio), output, composable: true, audio: {codec: "aac", ...audioSettings, forceTranscode: true}, video: {discard: true}});
           if (!conversion.isValid || !conversion.utilizedTracks.length) throw new Error("Audio could not be included.");
           let lastReportedProgress = 0;
           conversion.onProgress = progress => {
@@ -514,20 +503,6 @@ enum JSInjections {
           await output.start();
           await conversion.execute();
           await output.finalize();
-          /*await output.start();
-          let mediaBunnyAacUsed = false;
-          const originalEncode = encoder.prototype.encode;
-          encoder.prototype.encode = function(...args) {
-            mediaBunnyAacUsed = true;
-            return originalEncode.apply(this, args);
-          };
-          try {
-            await conversion.execute();
-          } finally {
-            encoder.prototype.encode = originalEncode;
-          }
-          if (!mediaBunnyAacUsed) throw new Error("Mediabunny AAC encoder was not used.");
-          await output.finalize();*/
           if (!output.target.buffer?.byteLength) throw new Error("The audio file could not be created.");
           postToListener("youtubeProgress:76");
           const base64 = await new Promise((resolve, reject) => {
