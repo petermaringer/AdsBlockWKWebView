@@ -438,7 +438,7 @@ enum JSInjections {
           postToListener("youtubeProgress:0");
           //const M = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.mjs");
           const M = await import("https://esm.sh/mediabunny@1.66.5/es2022/mediabunny.mjs");
-          const useSeparateAacEncoder = true;
+          const useSeparateAacEncoder = false;
           if (useSeparateAacEncoder) {
             const E = await import("https://esm.sh/@mediabunny/aac-encoder@1.66.5/X-ZG1lZGlhYnVubnlAMS42Ni41/es2022/aac-encoder.mjs");
             const policy = trustedTypes.createPolicy("mediabunny-aac-encoder", {createScriptURL: url => url});
