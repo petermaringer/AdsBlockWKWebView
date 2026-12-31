@@ -451,7 +451,8 @@ enum JSInjections {
             });
             E.registerAacEncoder();
           }
-          const audioSettings = {numberOfChannels: 2, sampleRate: 44100, quality: new M.Quality({bitrate: 96000})};
+          //const audioSettings = {numberOfChannels: 2, sampleRate: 44100, quality: new M.Quality({bitrate: 96000})};
+          const audioSettings = {numberOfChannels: 2, sampleRate: 44100, quality: new M.Quality({bitrate: 96000, bitrateMode: "constant"})};
           if (!(await M.canEncodeAudio("aac", audioSettings))) throw new Error("AAC encoding is not supported with the requested configuration.");
           
           const audio = window.__sabrStreams?.find(s => s.type === "audio");
