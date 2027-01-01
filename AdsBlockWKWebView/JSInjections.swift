@@ -69,7 +69,6 @@ enum JSInjections {
     """
     static let youtubeCaptureStream = """
       let originalFetch = window.fetch, X = XMLHttpRequest.prototype, originalOpen = X.open, originalSend = X.send;
-      //let player, wasMuted;
       let player, wasMuted, videoElement;
       try {
         let U = x => x instanceof Uint8Array ? x : new Uint8Array(x),
@@ -141,7 +140,6 @@ enum JSInjections {
             capturedReject = j;
           }),
           captured = false;
-        //function save(url, method, body, source) {
         function save(url, method, body) {
           if (captured || method !== "POST" || !url || !url.includes("googlevideo.com") || !url.includes("sabr=1") || body == null) return;
           captured = true;
@@ -170,7 +168,6 @@ enum JSInjections {
         };
         X.send = function(body) {
           try {
-            //save(this.__sabrUrl, this.__sabrMethod, body, "XMLHttpRequest");
             save(this.__sabrUrl, this.__sabrMethod, body);
           } catch (e) {}
           return originalSend.apply(this, arguments);
@@ -218,7 +215,6 @@ enum JSInjections {
           base = top.filter(x => ![2, 3, 4, 16, 17].includes(x.f)),
           client = base.find(x => x.f === 1 && x.w === 2);
         if (!client) throw Error("ClientAbrState missing");
-        //let round = {}, requests = [], total = Object.fromEntries(streams.map(s => [s.itag, 0]));
         let round = {}, requests = [], lastReportedProgress = 10, total = Object.fromEntries(streams.map(s => [s.itag, 0]));
         function range(f, r) {
           let tr = J(N(1, r.start), N(2, r.duration), N(3, 1000));
@@ -312,10 +308,6 @@ enum JSInjections {
             postToListener("youtubeProgress:" + percent);
           }
         }
-        /*for (let i = 0; i < 40; i++) {
-          await request(i === 0);
-          if (streams.every(s => s.progress.endSegment && s.progress.lastSeq >= s.progress.endSegment)) break;
-        }*/
         for (let i = 0; i < 40000; i++) {
           await request(i === 0);
           if (streams.every(s => s.progress.endSegment && s.progress.lastSeq >= s.progress.endSegment)) break;
@@ -418,7 +410,6 @@ enum JSInjections {
           document.body.appendChild(player);*/
           const base64 = await new Promise((resolve, reject) => {
             const reader = new FileReader();
-            //reader.onload = () => resolve(reader.result.split(",")[1]);
             reader.onload = () => {
               postToListener("youtubeProgress:80");
               resolve(reader.result.split(",")[1]);
@@ -432,7 +423,7 @@ enum JSInjections {
         }
       })();
     """
-    /*static let youtubeDownloadAudio = """
+    static let youtubeDownloadAudio = """
       return (async () => {
         try {
           postToListener("youtubeProgress:0");
@@ -454,16 +445,15 @@ enum JSInjections {
           //const audioSettings = {numberOfChannels: 2, sampleRate: 44100, quality: new M.Quality({bitrate: 96000})};
           const audioSettings = {numberOfChannels: 2, sampleRate: 44100, quality: new M.Quality({bitrate: 96000, bitrateMode: "constant"})};
           if (!(await M.canEncodeAudio("aac", audioSettings))) throw new Error("AAC encoding is not supported with the requested configuration.");
-          
           const audio = window.__sabrStreams?.find(s => s.type === "audio");
           if (!audio?.init?.length || !audio?.media?.length) throw new Error("Audio data is missing.");
           const playerElement = document.getElementById("movie_player");
-          //const title = playerElement?.getPlayerResponse?.()?.videoDetails?.title || window.ytInitialPlayerResponse?.videoDetails?.title;
           const videoDetails = playerElement?.getPlayerResponse?.()?.videoDetails || window.ytInitialPlayerResponse?.videoDetails;
           const videoTitle = videoDetails?.title;
           const match = videoTitle?.match(/^(.+?)\\s+[–—-]\\s+(.+)$/);
           const title = match ? match[2].trim() : videoTitle;
-          const artist = match ? match[1].trim() : "";
+          //const artist = match ? match[1].trim() : "";
+          const artist = match ? match[1].trim() : (videoDetails.author || "").replace(/ - Topic$/, "");
           if (!title) throw new Error("YouTube video title not found.");
           const thumbnails = videoDetails?.thumbnail?.thumbnails;
           //const thumbnail = thumbnails?.reduce((best, item) => !best || item.width * item.height > best.width * best.height ? item : best, null);
@@ -508,7 +498,6 @@ enum JSInjections {
           postToListener("youtubeProgress:76");
           const base64 = await new Promise((resolve, reject) => {
             const reader = new FileReader();
-            //reader.onload = () => resolve(reader.result.split(",")[1]);
             reader.onload = () => {
               postToListener("youtubeProgress:80");
               resolve(reader.result.split(",")[1]);
@@ -516,20 +505,17 @@ enum JSInjections {
             reader.onerror = () => reject(new Error("Audio data could not be prepared for transfer."));
             reader.readAsDataURL(new Blob([output.target.buffer], {type: "audio/mp4"}));
           });
-          //return {base64, title};
-          return {base64, title: videoTitle};
+          return {base64, title: videoTitle, fileExtension: "m4a", mimeType: "audio/mp4"};
         } catch (error) {
           throw new Error("Audio conversion failed: " + error.message);
         }
       })();
-    """*/
-    static let youtubeDownloadAudio = """
+    """
+    /*static let youtubeDownloadAudio = """
       return (async () => {
         try {
           postToListener("youtubeProgress:0");
-          //const M = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.mjs");
           const M = await import("https://esm.sh/mediabunny@1.66.5/es2022/mediabunny.mjs");
-
           const audio = window.__sabrStreams?.find(s => s.type === "audio");
           if (!audio?.init?.length || !audio?.media?.length) throw new Error("Audio data is missing.");
           const playerElement = document.getElementById("movie_player");
@@ -558,7 +544,6 @@ enum JSInjections {
             }
             return new M.Input({source: new M.BlobSource(new Blob([stream.init, stream.media], {type: stream.mimeType})), formats: M.ALL_FORMATS});
           };
-
           const input = createInput(audio);
           const track = await input.getPrimaryAudioTrack();
           if (!track) throw new Error("No audio track found.");
@@ -567,12 +552,8 @@ enum JSInjections {
           const canCopy = isOpus || codec === "aac";
           const fileExtension = isOpus ? "opus" : "m4a";
           const mimeType = isOpus ? "audio/ogg" : "audio/mp4";
-
           const output = new M.Output({format: isOpus ? new M.OggOutputFormat() : new M.Mp4OutputFormat(), target: new M.BufferTarget()});
           output.setMetadataTags({title, artist, comment: "https://www.youtube.com/watch?v=" + videoDetails.videoId, images: [{data: cover, mimeType: "image/jpeg", kind: "coverFront"}]});
-
-          // Opus und AAC werden nur umgepackt. Der Start wird auf den ersten Zeitstempel gesetzt,
-          // sonst transkodiert Mediabunny bei negativem Start (WebM/Opus).
           const options = {input, output, composable: true, video: {discard: true}};
           if (canCopy) {
             options.trim = {start: await track.getFirstTimestamp()};
@@ -611,7 +592,7 @@ enum JSInjections {
           throw new Error("Audio conversion failed: " + error.message);
         }
       })();
-    """
+    """*/
     static let youtubePlayAudio = """
       let s = window.__sabrStreams?.find(x => x.type === "audio");
       if (!s?.init?.length || !s.media?.length) {
@@ -633,9 +614,6 @@ enum JSInjections {
         for (let i = 4; i < init.length - 4; i++) {
           if (init[i] === 109 && init[i + 1] === 100 &&
               init[i + 2] === 104 && init[i + 3] === 100) {
-            /*let offset = init[i - 4] === 1 ? i + 28 : i + 20;
-            let length = init[i - 4] === 1 ? 8 : 4;
-            init.fill(0, offset, offset + length);*/
             let version = init[i + 4];
             let offset = version === 1 ? i + 28 : i + 20;
             let length = version === 1 ? 8 : 4;
@@ -648,7 +626,6 @@ enum JSInjections {
       let blob = new Blob(chunks, { type: s.mimeType }), url = URL.createObjectURL(blob);
       window.__umpAudioBlob = blob;
       window.__umpAudioUrl = url;
-      //document.getElementById("__umpAudioTest")?.remove();
       let box = document.createElement("div");
       box.id = "__umpAudioTest";
       box.style = "position:fixed;z-index:2147483647;left:3%;right:3%;bottom:25px;background:#171717;color:white;padding:12px;border-radius:12px;font:14px sans-serif;box-shadow:0 2px 15px #000";
@@ -658,12 +635,10 @@ enum JSInjections {
       audio.src = url;
       audio.style = "width:100%";
       let info = document.createElement("div");
-      //info.textContent = s.mimeType + " · Itag " + s.itag + " · " + blob.size.toLocaleString() + " Bytes";
       info.textContent = "Details: " + s.mimeType + " · Itag " + s.itag + " · " + blob.size.toLocaleString() + " Bytes";
       info.style = "margin:8px 0;font:10px sans-serif;color:rgba(255,255,255,0.6)";
       let close = document.createElement("button");
       close.textContent = "Close";
-      //close.style = "float:right";
       close.style = "float:right;color:rgba(255,255,255,0.6)";
       close.onclick = () => {
         audio.pause();
