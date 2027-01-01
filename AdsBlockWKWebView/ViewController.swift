@@ -1460,7 +1460,8 @@ navlist(last20): \(navlist)
                     showAlert("Audio download failed:\n\(message)")
                     return
                   }
-                  guard case .success(let value) = result, let output = value as? [String: Any], let base64 = output["base64"] as? String, let title = output["title"] as? String else {
+                  //guard case .success(let value) = result, let output = value as? [String: Any], let base64 = output["base64"] as? String, let title = output["title"] as? String else {}
+                  guard case .success(let value) = result, let output = value as? [String: Any], let base64 = output["base64"] as? String, let title = output["title"] as? String, let fileExtension = output["fileExtension"] as? String, let mimeType = output["mimeType"] as? String else {
                     progressView.progress = 0
                     showAlert("Audio download failed:\nInvalid audio data received.")
                     return
@@ -1473,11 +1474,13 @@ navlist(last20): \(navlist)
                   }
                   progressView.progress = 0.96
                   do {
-                    let filename = title.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "_") + ".m4a"
+                    //let filename = title.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "_") + ".m4a"
+                    let filename = title.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "_") + "." + fileExtension
                     let url = determineDownloadTargetURL(downloadFolder: "Downloads/YouTube/Audio/", suggestedFilename: filename)
                     try data.write(to: url)
                     wkdownloadPath = String(url.path.dropFirst(URL.docDir.path.count + 1))
-                    wkdownloadMimeType = "audio/mp4"
+                    //wkdownloadMimeType = "audio/mp4"
+                    wkdownloadMimeType = mimeType
                     progressView.progress = 1
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [unowned self] in
                       progressView.progress = 0

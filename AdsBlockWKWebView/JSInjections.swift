@@ -432,7 +432,7 @@ enum JSInjections {
         }
       })();
     """
-    static let youtubeDownloadAudio = """
+    /*static let youtubeDownloadAudio = """
       return (async () => {
         try {
           postToListener("youtubeProgress:0");
@@ -518,6 +518,95 @@ enum JSInjections {
           });
           //return {base64, title};
           return {base64, title: videoTitle};
+        } catch (error) {
+          throw new Error("Audio conversion failed: " + error.message);
+        }
+      })();
+    """*/
+    static let youtubeDownloadAudio = """
+      return (async () => {
+        try {
+          postToListener("youtubeProgress:0");
+          //const M = await import("https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.mjs");
+          const M = await import("https://esm.sh/mediabunny@1.66.5/es2022/mediabunny.mjs");
+
+          const audio = window.__sabrStreams?.find(s => s.type === "audio");
+          if (!audio?.init?.length || !audio?.media?.length) throw new Error("Audio data is missing.");
+          const playerElement = document.getElementById("movie_player");
+          const videoDetails = playerElement?.getPlayerResponse?.()?.videoDetails || window.ytInitialPlayerResponse?.videoDetails;
+          const videoTitle = videoDetails?.title;
+          const match = videoTitle?.match(/^(.+?)\\s+[–—-]\\s+(.+)$/);
+          const title = match ? match[2].trim() : videoTitle;
+          const artist = match ? match[1].trim() : "";
+          if (!title) throw new Error("YouTube video title not found.");
+          const thumbnails = videoDetails?.thumbnail?.thumbnails;
+          const thumbnail = thumbnails?.filter(item => Math.abs(item.width / item.height - 16 / 9) < 0.02).reduce((best, item) => !best || item.width * item.height > best.width * best.height ? item : best, null);
+          if (!thumbnail) throw new Error("Cover image not found.");
+          const image = await createImageBitmap(await (await fetch(thumbnail.url)).blob());
+          const size = Math.min(image.width, image.height);
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 720;
+          canvas.getContext("2d").drawImage(image, (image.width - size) / 2, (image.height - size) / 2, size, size, 0, 0, 720, 720);
+          image.close();
+          const coverBlob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.9));
+          if (!coverBlob) throw new Error("Cover image conversion failed.");
+          const cover = new Uint8Array(await coverBlob.arrayBuffer());
+          const createInput = stream => {
+            if (stream.mimeType.includes("mp4")) {
+              const initInput = new M.Input({source: new M.BlobSource(new Blob([stream.init], {type: stream.mimeType})), formats: M.ALL_FORMATS});
+              return new M.Input({source: new M.BlobSource(new Blob([stream.media], {type: stream.mimeType})), formats: M.ALL_FORMATS, initInput});
+            }
+            return new M.Input({source: new M.BlobSource(new Blob([stream.init, stream.media], {type: stream.mimeType})), formats: M.ALL_FORMATS});
+          };
+
+          const input = createInput(audio);
+          const track = await input.getPrimaryAudioTrack();
+          if (!track) throw new Error("No audio track found.");
+          const codec = await track.getCodec();
+          const isOpus = codec === "opus";
+          const canCopy = isOpus || codec === "aac";
+          const fileExtension = isOpus ? "opus" : "m4a";
+          const mimeType = isOpus ? "audio/ogg" : "audio/mp4";
+
+          const output = new M.Output({format: isOpus ? new M.OggOutputFormat() : new M.Mp4OutputFormat(), target: new M.BufferTarget()});
+          output.setMetadataTags({title, artist, comment: "https://www.youtube.com/watch?v=" + videoDetails.videoId, images: [{data: cover, mimeType: "image/jpeg", kind: "coverFront"}]});
+
+          // Opus und AAC werden nur umgepackt. Der Start wird auf den ersten Zeitstempel gesetzt,
+          // sonst transkodiert Mediabunny bei negativem Start (WebM/Opus).
+          const options = {input, output, composable: true, video: {discard: true}};
+          if (canCopy) {
+            options.trim = {start: await track.getFirstTimestamp()};
+            options.copy = {mode: "forced"};
+          } else {
+            const audioSettings = {numberOfChannels: 2, sampleRate: 44100, quality: new M.Quality({bitrate: 192000, bitrateMode: "constant"})};
+            if (!(await M.canEncodeAudio("aac", audioSettings))) throw new Error("AAC encoding is not supported with the requested configuration.");
+            options.audio = {codec: "aac", ...audioSettings, forceTranscode: true};
+          }
+          const conversion = await M.Conversion.init(options);
+          if (!conversion.isValid || !conversion.utilizedTracks.length) throw new Error("Audio could not be included.");
+          let lastReportedProgress = 0;
+          conversion.onProgress = progress => {
+            let percent = Math.floor(progress * 75);
+            if (percent > lastReportedProgress) {
+              lastReportedProgress = percent;
+              postToListener("youtubeProgress:" + percent);
+            }
+          };
+          await output.start();
+          await conversion.execute();
+          await output.finalize();
+          if (!output.target.buffer?.byteLength) throw new Error("The audio file could not be created.");
+          postToListener("youtubeProgress:76");
+          const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              postToListener("youtubeProgress:80");
+              resolve(reader.result.split(",")[1]);
+            };
+            reader.onerror = () => reject(new Error("Audio data could not be prepared for transfer."));
+            reader.readAsDataURL(new Blob([output.target.buffer], {type: mimeType}));
+          });
+          return {base64, title: videoTitle, fileExtension, mimeType};
         } catch (error) {
           throw new Error("Audio conversion failed: " + error.message);
         }
